@@ -23,6 +23,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -240,6 +242,7 @@ private fun AppRoot() {
                                 text = { Text(label) })
                         }
                 }
+                PullArea(loading, onRefresh = { refresh() }) {
                 when (jpTab) {
                     0 -> SignalScreen(status, lastError, tpxStatus, retreatedAt)
                     1 -> TrendScreen(status)
@@ -267,6 +270,7 @@ private fun AppRoot() {
                     4 -> CrashHistoryScreen(status)
                     5 -> HistoryScreen()
                 }
+                } // PullArea の終わり（日本）
             } else if (market == 1) {
                 ScrollableTabRow(selectedTabIndex = usTab, edgePadding = 8.dp,
                     divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
@@ -276,6 +280,7 @@ private fun AppRoot() {
                                 text = { Text(label) })
                         }
                 }
+                PullArea(loading, onRefresh = { refresh() }) {
                 when (usTab) {
                     0 -> UsSignalScreen(usStatus, usRetreatedAt, usLastError)
                     1 -> UsTrendScreen(usStatus)
@@ -303,6 +308,7 @@ private fun AppRoot() {
                     4 -> UsCrashHistoryScreen(usStatus)
                     5 -> HistoryScreen()   // 履歴は日米共通（全通知を1つのログに記録している）
                 }
+                } // PullArea の終わり（米国）
             } else {
                 // ─── 金スリーブ（v2.3）───
                 // 日米と違い「シグナル」タブが無い。金のタイミングルールは24本総当たり＋
@@ -314,6 +320,7 @@ private fun AppRoot() {
                             text = { Text(label) })
                     }
                 }
+                PullArea(loading, onRefresh = { refresh() }) {
                 when (goldTab) {
                     0 -> GoldPlanScreen(
                         status = goldStatus,
@@ -353,7 +360,28 @@ private fun AppRoot() {
                     )
                     2 -> GoldEvidenceScreen()
                 }
+                } // PullArea の終わり（金）
             }
         }
+    }
+}
+
+/**
+ * 2026-11-29 v2.3.21：タブの中身を下に引いて更新（UI_REFERENCE 39章の14・標準の PullToRefreshBox）。
+ * 呼ぶのは右上の更新ボタンと同じ refresh()（日本・米国・1306・金をまとめて取り直す。取得中は何もしない）。
+ * 上から降りる輪は「引いたとき」だけ出す（起動時の自動取得は従来どおり見出し下の細い帯だけ）。
+ * 各タブの中身は縦にスクロールできる列なので、どのタブでも上端から引ける
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PullArea(loading: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) { if (!loading) pulled = false }
+    PullToRefreshBox(
+        isRefreshing = pulled && loading,
+        onRefresh = { if (!loading) { pulled = true; onRefresh() } },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        content()
     }
 }

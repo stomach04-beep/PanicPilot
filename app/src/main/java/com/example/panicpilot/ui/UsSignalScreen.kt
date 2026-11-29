@@ -33,6 +33,7 @@ import com.example.panicpilot.data.UsMarketStatus
 import com.example.panicpilot.ui.kit.Fmt
 import com.example.panicpilot.ui.kit.InfoToggle
 import com.example.panicpilot.ui.kit.Panel
+import com.example.panicpilot.ui.kit.StepProgress
 import kotlin.math.floor
 
 // 2026-10-23 表示の決まり UiKit: 点灯色（赤・橙・灰）の直書きをやめ、日本側（SignalScreen.kt）の
@@ -342,6 +343,8 @@ private fun UsPositionTracker(
     Card(shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("買い増しトリガー", fontWeight = FontWeight.SemiBold)
+            // v2.3.22：3段の買いの進み具合（UiKit 21。①出動＋②③の済んだ数）。下の②③の行はそのまま残す
+            StepProgress(done = pos.filledCount, total = 3, label = "投入")
             UsTriggerRow("② -5%（S&P500 %,.0f）".format(pos.trigger2),
                 pos.fill2Done, status?.indexLast?.let { it <= pos.trigger2 } == true, onFill2)
             UsTriggerRow("③ -10%（S&P500 %,.0f）".format(pos.trigger3),

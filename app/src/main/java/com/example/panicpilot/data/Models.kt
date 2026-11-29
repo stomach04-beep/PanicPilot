@@ -134,6 +134,8 @@ data class Position(
     val trigger2: Double get() = baseIndex * FILL2_RATIO   // 2回目の買い増し水準
     val trigger3: Double get() = baseIndex * FILL3_RATIO   // 3回目の買い増し水準
     val trancheYen: Long get() = budgetYen / 3      // 1回あたりの投入額
+    // v2.3.22：3段の買いのうち済んだ段数（①は出動時に済み＋②③）。日米の出動ナビの StepProgress がここを参照する
+    val filledCount: Int get() = 1 + (if (fill2Done) 1 else 0) + (if (fill3Done) 1 else 0)
 
     companion object {
         // 買い増し水準の比率（基準の-5%・-10%）。計画画面の案内もここを参照する（v2.3.11 で二重定義を解消）

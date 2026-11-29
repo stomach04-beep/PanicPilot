@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,7 +32,9 @@ import com.example.panicpilot.ui.kit.InfoToggle
 import com.example.panicpilot.ui.kit.Panel
 import com.example.panicpilot.ui.kit.PanelShape
 import com.example.panicpilot.ui.kit.Sem
+import com.example.panicpilot.ui.kit.StepProgress
 import com.example.panicpilot.ui.kit.Tone
+import com.example.panicpilot.ui.kit.flashOnChange
 import com.example.panicpilot.ui.kit.num
 
 // 2026-10-23 表示の決まり UiKit: 点灯色（赤・橙・灰）の直書きをやめた。
@@ -91,20 +94,27 @@ fun SignalScreen(
         }
 
         // ─── シグナル3枚 ───
+        // v2.3.22：下落率・5日リターンは更新で表示が変わったら値の行を一瞬光らせる（UiKit 18。色は前の値→今の値の向き）
+        val ddShown = Fmt.pct(status.dd52w * 100, 1)
+        val ret5dShown = Fmt.pct(status.ret5d * 100, 1)
+        val ddFlash = rememberFlashColor(status.dd52w * 100)
+        val ret5dFlash = rememberFlashColor(status.ret5d * 100)
         SignalCard(
             title = "日経平均 52週高値からの下落",
-            value = Fmt.pct(status.dd52w * 100, 1),
+            value = ddShown,
             threshold = "点灯: -15%以下",
             lit = status.sigDd,
+            valueModifier = Modifier.flashOnChange(key = ddShown, color = ddFlash),
             // v2.3.5: 「1M+4.5%勝率89%」は10年・比較相手なしの数字だった（検証167で再監査）
             note = "10年の「1M+4.5%・勝率89%」は比較相手なしの数字。2013年以降は何もない日に" +
                 "買っても12M中央値+13.3%で、点灯（-15%か5日-8%）の超過は-2.7pt（検証167）"
         )
         SignalCard(
             title = "日経平均 5日間リターン（急落検知）",
-            value = Fmt.pct(status.ret5d * 100, 1),
+            value = ret5dShown,
             threshold = "点灯: -8%以下",
             lit = status.sigFast,
+            valueModifier = Modifier.flashOnChange(key = ret5dShown, color = ret5dFlash),
             // v2.3.5: 「全勝・最も強い」は検証72で覆った（10年上昇相場の産物）
             note = "10年では3M・12Mとも全勝に見えたが、61年では12M超過-7.73pt・" +
                 "プラセボ4.0%タイル＝10年上昇相場の産物だった（検証72）"
@@ -183,7 +193,11 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
                 return@Column
             }
 
-            InfoRow("1306 現在値", "${Fmt.withUnit(tpx.close, 1, "円")}（52週高値から${Fmt.pct(tpx.dd52w * 100, 1)}）")
+            // v2.3.22：1306の価格は更新で表示が変わったら行を一瞬光らせる（UiKit 18。色は前の値→今の値の向き）
+            val tpxShown = "${Fmt.withUnit(tpx.close, 1, "円")}（52週高値から${Fmt.pct(tpx.dd52w * 100, 1)}）"
+            val tpxFlash = rememberFlashColor(tpx.close)
+            InfoRow("1306 現在値", tpxShown,
+                Modifier.flashOnChange(key = tpxShown, color = tpxFlash))
             if (tpx.clockRunning) {
                 InfoRow("時計", "${tpx.clockStartDate}開始 / ${tpx.elapsedBiz}営業日経過" +
                     (if (tpx.timedOut) "（60日超過）" else "（60日で残投入）"))
@@ -195,6 +209,10 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
             InfoRow("1段目 -15%", Fmt.withUnit(tpx.lineRung1, 1, "円") + rungLabel(tpx.rung1Hit))
             InfoRow("2段目 -20%", Fmt.withUnit(tpx.lineRung2, 1, "円") + rungLabel(tpx.rung2Hit))
             InfoRow("3段目 -25%", Fmt.withUnit(tpx.lineRung3, 1, "円") + rungLabel(tpx.rung3Hit))
+            // v2.3.22：到達した段数を帯で（UiKit 21）。数えるのは上の到達の印が付いた段だけ（条件を rungLabel の1か所にそろえる）
+            val rungsReached = listOf(tpx.rung1Hit, tpx.rung2Hit, tpx.rung3Hit)
+                .count { rungLabel(it).isNotEmpty() }
+            StepProgress(done = rungsReached, total = 3, label = "到達", unit = "段")
             // 2026-10-23 表示の決まり UiKit: 検証の説明は「根拠を見る」に畳む（文言は不変）
             InfoToggle(title = "根拠を見る") {
                 NoteText(
@@ -280,7 +298,8 @@ internal fun NoDataPanel(lastError: String?, what: String) {
 internal fun SignalCard(
     title: String, value: String, threshold: String,
     lit: Boolean, warn: Boolean = false, note: String,
-    warnLabel: String = "注意"
+    warnLabel: String = "注意",
+    valueModifier: Modifier = Modifier   // v2.3.22：タイトルと値の行に足す飾り（光らせる flashOnChange 用。既定は何もしない）
 ) {
     val cs = MaterialTheme.colorScheme
     val accent: Color = when { lit -> cs.primary; warn -> Sem.fg(Tone.CAUTION); else -> cs.onSurface }
@@ -291,7 +310,7 @@ internal fun SignalCard(
         color = if (lit) cs.primaryContainer else cs.surface
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(valueModifier, verticalAlignment = Alignment.CenterVertically) {
                 // 左：タイトルとしきい値（長くても値を押しつぶさないよう weight を付ける）
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.bodyMedium,
@@ -324,8 +343,9 @@ internal fun SignalCard(
  * 2026-10-23 表示の決まり UiKit: 以前はラベル側だけ weight(1f) で、値が長いとラベルが1文字ずつ縦に折れていた
  */
 @Composable
-internal fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+internal fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
+    // v2.3.22：modifier は行を光らせる flashOnChange 用（既定は何もしない）
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.width(136.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
@@ -333,6 +353,21 @@ internal fun InfoRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium.num(),
             fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
     }
+}
+
+/**
+ * v2.3.22：flashOnChange（UiKit 18）の色。前に描いた値→今の値の向き（＋赤・−青＝Sem.sign）。
+ * 最初に描いたときは向きが無いので補足色（光らせるのも2回目以降なので見えない）
+ */
+@Composable
+private fun rememberFlashColor(now: Double): Color {
+    // [0] 直前の値 ／ [1] 直前の値→今の値の差。描くたびに比べるだけなので状態（State）にしない
+    val box = remember { doubleArrayOf(Double.NaN, 0.0) }
+    if (!now.isNaN() && now != box[0]) {
+        box[1] = if (box[0].isNaN()) 0.0 else now - box[0]
+        box[0] = now
+    }
+    return Sem.sign(box[1])
 }
 
 /** 補足の文（12sp・補足色）。畳んだ説明の中身に使う */

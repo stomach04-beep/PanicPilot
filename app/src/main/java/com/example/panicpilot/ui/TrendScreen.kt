@@ -2,9 +2,11 @@ package com.example.panicpilot.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +29,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +40,7 @@ import com.example.panicpilot.ui.kit.Panel
 import com.example.panicpilot.ui.kit.Sem
 import com.example.panicpilot.ui.kit.Tone
 import com.example.panicpilot.ui.kit.num
+import com.example.panicpilot.ui.kit.scrubIndex
 
 // 2026-10-23 表示の決まり UiKit: グラフの赤・橙の直書きをやめた。点灯ライン・点灯日の印は
 // テーマの primary（買いの合図の色）、注意ラインは Tone.CAUTION を呼び出し側の画面で渡す
@@ -134,6 +142,9 @@ internal fun <T> IndicatorChart(
     val lits = hist.map { litOf(it) }
     val dates = hist.map { dateOf(it) }
     val valid = values.filter { !it.isNaN() }
+    // v2.3.22：なぞっている点（UiKit 19 の scrubIndex）。指を離すと null。更新で点の数が変わっても範囲外は使わない
+    var scrubAt by remember { mutableStateOf<Int?>(null) }
+    val scrub = scrubAt?.takeIf { it in values.indices }
     if (valid.isEmpty()) return
 
     // y軸の範囲は「値の最小最大」と「しきい値」を両方含める（点灯ラインが必ず見えるように）
@@ -157,7 +168,19 @@ internal fun <T> IndicatorChart(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                lastValid?.let {
+                if (scrub != null) {
+                    // v2.3.22：なぞっている間は「最新」の場所に「日付　値」を太字で（日付は M/d にして幅を抑え、見出しの行の高さを変えない）
+                    val v = values[scrub]
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        shortDate(dates[scrub]) + "　" + (if (v.isNaN()) "—" else currentLabel(v)),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        style = TextStyle.Default.num(),
+                        maxLines = 1,
+                        color = onSurface
+                    )
+                } else lastValid?.let {
                     Spacer(Modifier.width(8.dp))
                     Text(
                         "最新 " + currentLabel(it),
@@ -171,19 +194,40 @@ internal fun <T> IndicatorChart(
             }
             Spacer(Modifier.height(10.dp))
 
-            Canvas(
-                Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-            ) {
-                drawIndicator(
-                    values, lits, dates, minV, maxV, thresholds,
-                    lineColor = onSurface, axisColor = axisColor,
-                    gridColor = gridColor, litColor = litColor, valueLabel = valueLabel
+            // v2.3.22：グラフの見た目はそのまま、上に透明な当たりの面を重ねて、長押し→なぞりで点を読む（UiKit 19）。
+            // 点は左右の余白（CHART_LEFT_PAD_PX・CHART_RIGHT_PAD_PX）の内側に等間隔なので、当たりの面も同じ余白だけ内側に置く
+            val density = LocalDensity.current
+            Box(Modifier.fillMaxWidth().height(170.dp)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawIndicator(
+                        values, lits, dates, minV, maxV, thresholds,
+                        lineColor = onSurface, axisColor = axisColor,
+                        gridColor = gridColor, litColor = litColor, valueLabel = valueLabel,
+                        scrub = scrub
+                    )
+                }
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .padding(
+                            start = with(density) { CHART_LEFT_PAD_PX.toDp() },
+                            end = with(density) { CHART_RIGHT_PAD_PX.toDp() }
+                        )
+                        .scrubIndex(count = values.size) { scrubAt = it }
                 )
             }
         }
     }
+}
+
+// v2.3.22：グラフの左右の余白（px）。描画（drawIndicator）となぞりの当たりの面の両方がここを参照する
+private const val CHART_LEFT_PAD_PX = 96f
+private const val CHART_RIGHT_PAD_PX = 20f
+
+/** 日付の短い形 "2026-07-16" → "7/16"（横軸の日付と、なぞったときの見出しで共用。v2.3.22 で外へ出した） */
+private fun shortDate(d: String): String {
+    val p = d.split("-")
+    return if (p.size == 3) "${p[1].trimStart('0')}/${p[2]}" else d
 }
 
 /** Canvas への実描画（縦軸目盛り・横軸日付・折れ線・しきい値点線・点灯日の赤丸） */
@@ -198,16 +242,18 @@ private fun DrawScope.drawIndicator(
     axisColor: Color,
     gridColor: Color,
     litColor: Color,                      // 点灯日の印の色（画面側でテーマの primary を渡す）
-    valueLabel: (Double) -> String
+    valueLabel: (Double) -> String,
+    scrub: Int? = null                    // v2.3.22：なぞっている点の番号（null なら縦線・点を描かない）
 ) {
     val n = values.size
     if (n < 2) return
 
     // 目盛りラベルのための余白（px）: 左＝縦軸の数値、下＝横軸の日付
-    val leftPad = 96f
+    // v2.3.22：左右はなぞりの当たりの面と共用するので定数へ（1か所で決める）
+    val leftPad = CHART_LEFT_PAD_PX
     val bottomPad = 44f
     val topPad = 14f
-    val rightPad = 20f
+    val rightPad = CHART_RIGHT_PAD_PX
     val plotW = size.width - leftPad - rightPad
     val plotH = size.height - topPad - bottomPad
 
@@ -287,12 +333,20 @@ private fun DrawScope.drawIndicator(
         drawCircle(color = litColor, radius = 3.5f, center = Offset(xAt(i), yAt(v)))
     }
 
-    // ─── 横軸: 開始・中央・終了の3つの日付（MM/dd） ───
-    fun shortDate(d: String): String {
-        // "2026-07-16" → "7/16"
-        val p = d.split("-")
-        return if (p.size == 3) "${p[1].trimStart('0')}/${p[2]}" else d
+    // ─── v2.3.22：なぞっている点に縦線（補足色60%・1dp）と点（折れ線の色・半径5dp）。欠損の日は縦線だけ ───
+    if (scrub != null && scrub in 0 until n) {
+        val sx = xAt(scrub)
+        drawLine(
+            color = axisColor.copy(alpha = 0.6f),
+            start = Offset(sx, topPad),
+            end = Offset(sx, topPad + plotH),
+            strokeWidth = 1.dp.toPx()
+        )
+        val sv = values[scrub]
+        if (!sv.isNaN()) drawCircle(color = lineColor, radius = 5.dp.toPx(), center = Offset(sx, yAt(sv)))
     }
+
+    // ─── 横軸: 開始・中央・終了の3つの日付（MM/dd） ───
     val baseY = topPad + plotH
     // 軸の下線
     drawLine(

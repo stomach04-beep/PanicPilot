@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.panicpilot.data.MarketStatus
 import com.example.panicpilot.data.Position
+import com.example.panicpilot.ui.kit.StepProgress
 import kotlin.math.floor
 
 /**
@@ -235,6 +236,8 @@ private fun PositionTracker(
     Card(shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("買い増しトリガー", fontWeight = FontWeight.SemiBold)
+            // v2.3.22：3段の買いの進み具合（UiKit 21。①出動＋②③の済んだ数）。下の②③の行はそのまま残す
+            StepProgress(done = pos.filledCount, total = 3, label = "投入")
             TriggerRow("② -5%（日経 %,.0f円）".format(pos.trigger2),
                 pos.fill2Done, status?.indexLast?.let { it <= pos.trigger2 } == true, onFill2)
             TriggerRow("③ -10%（日経 %,.0f円）".format(pos.trigger3),

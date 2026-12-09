@@ -19,10 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.panicpilot.data.UsCrashEpisode
 import com.example.panicpilot.data.UsCrashHistoryData
 import com.example.panicpilot.data.UsMarketStatus
+import com.example.panicpilot.ui.kit.FoldSection
 import com.example.panicpilot.ui.kit.Sem
 
 // VIX≥30（確信度高）の目印の色。＋−の色ではない段階の色なので残す（B9）。
@@ -91,23 +91,45 @@ fun UsCrashHistoryScreen(status: UsMarketStatus?) {
         )
 
         // ─── 局面カード（新しい順） ───
-        UsCrashHistoryData.episodes.reversed().forEach { ep -> EpisodeCard(ep) }
+        // 2026-12-09 折り畳み改修: 16枚が各8行で縦に長いので、各カードを「題名＋要約1行」にたたむ。
+        // 最新の局面1枚だけ最初から開いておく（いまに一番近い参考なので）
+        val latest = UsCrashHistoryData.episodes.lastOrNull()
+        UsCrashHistoryData.episodes.reversed().forEach { ep -> EpisodeCard(ep, initiallyOpen = ep == latest) }
     }
 }
 
+/**
+ * 局面カードの見出し（表示専用・2026-12-09 折り畳み改修）。例「2020年02月 コロナショック」
+ */
+private fun episodeTitle(ep: UsCrashEpisode): String {
+    val ym = ep.date.substring(0, 7).replace("-", "年") + "月"
+    return if (ep.name.isNotEmpty()) "$ym ${ep.name}" else ym
+}
+
+/**
+ * たたんだときの要約1行（表示専用・2026-12-09 折り畳み改修）。
+ * 代表の成績として 12ヶ月リターンを SPXL→SSO→SPY の順に、当時上場していた最初のETFで出す。
+ * 書式は成績表の Pct と同じ %+.0f%%。値はデータのまま（計算し直さない）
+ */
+private fun episodeSummary(ep: UsCrashEpisode): String {
+    val rep = listOf("SPXL" to ep.spxl12m, "SSO" to ep.sso12m, "SPY" to ep.spy12m)
+        .firstOrNull { it.second != null }
+    return rep?.let { (etf, v) -> "$etf 12ヶ月 %+.0f%%".format(v) } ?: "当時ETFなし（成績なし）"
+}
+
 @Composable
-private fun EpisodeCard(ep: UsCrashEpisode) {
+private fun EpisodeCard(ep: UsCrashEpisode, initiallyOpen: Boolean) {
     Card(shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth()) {
-                Text(ep.date.substring(0, 7).replace("-", "年") + "月",
-                    fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(Modifier.weight(1f))
-                if (ep.name.isNotEmpty()) {
-                    Text(ep.name, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+        // 2026-12-09 折り畳み改修: 見出し（日付＋名前＋代表成績）を押すと中身が開閉する。
+        // stateKey は点灯日（局面ごとに一意）。開閉の初期値は attention で渡す（最新の1枚だけ開く）
+        FoldSection(
+            title = episodeTitle(ep),
+            summary = episodeSummary(ep),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            attention = initiallyOpen,
+            stateKey = "us_episode_${ep.date}",
+        ) {
+        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // 点灯条件と当日の指標
             val condText = ep.conds.joinToString("・") { UsMarketStatus.signalLabel(it) }
             Text(
@@ -133,6 +155,7 @@ private fun EpisodeCard(ep: UsCrashEpisode) {
             ReturnRow("SPXL(3倍)", ep.spxl3m, ep.spxl12m, ep.spxlDd, bold = true)
             ReturnRow("SSO(2倍)", ep.sso3m, ep.sso12m, ep.ssoDd)
             ReturnRow("SPY(1倍)", ep.spy3m, ep.spy12m, ep.spyDd)
+        }
         }
     }
 }

@@ -123,7 +123,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -499,6 +501,68 @@ fun InfoToggle(
             )
         }
         AnimatedVisibility(visible = open) { content() }
+    }
+}
+
+/**
+ * 要約つきの折り畳み節（2026-12-09 利用者承認。TransitWatch v1.21 で試作・実機確認）
+ *
+ * ふだん触らない設定・長い一覧の各項目を「題名＋要約1行＋▼▲」にたたむ。説明文だけなら InfoToggle を使う。
+ * - 見出し（題名・要約・▼▲）を押すと開閉する。押せる高さは48dp以上
+ * - headerEnd に置いた部品（スイッチなど）は開閉の的の外。触っても開閉しない
+ * - attention=true（権限が無い・未登録・発火中など、手当てが要る状態）のときは、利用者が触るまで開いて見せる。
+ *   利用者が一度でも開閉したら、その画面の間はその選択に従う。要約にも異常を書く（たたんだまま見落とさないように）
+ * - 開閉は stateKey ごとに画面の回転でも保つ。一覧の中で使うときは行ごとに別の stateKey を渡す
+ * - 行やカードそのものに押す動作（詳細画面へ進む・選択）があるところには使わない（押す的がぶつかる）
+ */
+@Composable
+fun FoldSection(
+    title: String,
+    summary: String?,
+    modifier: Modifier = Modifier,
+    attention: Boolean = false,
+    stateKey: String = title,
+    headerEnd: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // null＝利用者はまだ触っていない（attention に従う）／true・false＝利用者が選んだ開閉
+    var userOpen by rememberSaveable(stateKey) { mutableStateOf<Boolean?>(null) }
+    val open = userOpen ?: attention
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // ─── 見出し（ここだけが開閉の的）───
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clickable { userOpen = !open },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (!summary.isNullOrBlank()) {
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (open) "たたむ" else "開く",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            // ─── 見出しの右端の部品（開閉とは別の的）───
+            headerEnd?.invoke()
+        }
+        AnimatedVisibility(visible = open) {
+            Column(Modifier.fillMaxWidth()) { content() }
+        }
     }
 }
 

@@ -141,13 +141,19 @@ fun EvidenceScreen() {
                 )
                 Button(
                     onClick = {
-                        NotificationHelper.notify(
+                        // 出せたかを戻り値で受け、出せなかったときは「出しました」と言わない
+                        val posted = NotificationHelper.notify(
                             context,
                             TEST_NOTIFICATION_ID,
                             "通知テスト（これは本物の点灯ではありません）",
                             "この通知が見えていれば、実際に出動条件が点灯したときも同じように届きます。"
                         )
-                        Toast.makeText(context, "テスト通知を出しました", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            if (posted) "テスト通知を出しました"
+                            else "通知がOFFのため出せませんでした（端末の設定で通知をONにしてください）",
+                            if (posted) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                        ).show()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {

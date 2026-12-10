@@ -22,8 +22,23 @@ object NotifLog {
         val at: String,          // 通知時刻 yyyy-MM-dd HH:mm（日本時間）
         val title: String,       // 通知タイトル
         val text: String,        // 通知本文
-        val delivered: Boolean   // false = 通知権限が無くて出せなかった
+        val delivered: Boolean   // false = 通知が切られていて出せなかった（許可なし・アプリの通知OFF・チャンネルOFF）
     )
+
+    /**
+     * この1件を履歴に足すかどうか（Android に触らない純関数。単体テストあり）。
+     *
+     * 出せた通知は必ず足す。出せなかった通知は「同じ題名の直近の1件がすでに未達」なら足さない。
+     * 通知が切られている間、状態が続く合図（点灯・買い増し・はしご・取得失敗）は判定のたびに
+     * 出し直しを試みるので、これが無いと毎日同じ「未達」が積み上がり、100件の枠から本物の履歴を押し出す。
+     * 一度でも出せた後にまた切られた場合は、新しい未達として1件だけ残る。
+     * @param existing いまの履歴（新しい順）
+     */
+    fun shouldAppend(existing: List<Entry>, entry: Entry): Boolean {
+        if (entry.delivered) return true
+        val lastSameTitle = existing.firstOrNull { it.title == entry.title } ?: return true
+        return lastSameTitle.delivered
+    }
 
     private fun file(context: Context) = File(context.filesDir, FILE_NAME)
 
@@ -50,10 +65,13 @@ object NotifLog {
     /**
      * 先頭（最新）に1件追記する。
      * WorkerスレッドとUIスレッドの両方から呼ばれ得るので @Synchronized で直列化。
+     * 同じ題名の未達がすでに先頭側にあるときは足さない（shouldAppend）。
      */
     @Synchronized
     fun append(context: Context, entry: Entry) {
-        val list = (listOf(entry) + load(context)).take(MAX_ENTRIES)
+        val existing = load(context)
+        if (!shouldAppend(existing, entry)) return
+        val list = (listOf(entry) + existing).take(MAX_ENTRIES)
         val arr = JSONArray()
         list.forEach { e ->
             arr.put(JSONObject().apply {

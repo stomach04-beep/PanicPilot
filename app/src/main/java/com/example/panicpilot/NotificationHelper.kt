@@ -1,14 +1,11 @@
 package com.example.panicpilot
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.example.panicpilot.data.NotifLog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,22 +33,16 @@ object NotificationHelper {
     }
 
     /**
-     * 通知を出す（POST_NOTIFICATIONS 未許可なら通知自体はスキップ）。
-     * どちらの場合も通知履歴（NotifLog）には必ず記録する。
-     * 権限が無くて出せなかったことも履歴に残るので、後から気づける。
+     * 通知を出し、実際に出せたかを返す（LESSON-181）。
+     * 出せるかの判定は NotifyGate に寄せてある（許可・アプリの通知OFF・チャンネルOFF・グループOFF）。
+     * 戻り値が false のとき、呼び出し元は「通知済み」の印を付けないこと
+     * （付けると、通知を戻しても同じ合図が二度と鳴らない）。
+     *
+     * 出せても出せなくても通知履歴（NotifLog）に残すので、出せなかったことに後から気づける。
+     * 出せない間は呼び出し元が判定のたびに出し直すが、同じ題名の未達は NotifLog 側で1件にまとめる
+     * （履歴が毎日増え続けない）。
      */
-    fun notify(context: Context, id: Int, title: String, text: String) {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-
-        // ─── 通知履歴に記録（日本時間） ───
-        val jstNow = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.JAPAN)
-            .apply { timeZone = TimeZone.getTimeZone("Asia/Tokyo") }
-            .format(Date())
-        NotifLog.append(context, NotifLog.Entry(jstNow, title, text, granted))
-
-        if (!granted) return
+    fun notify(context: Context, id: Int, title: String, text: String): Boolean {
         val intent = Intent(context, MainActivity::class.java)
         val pi = PendingIntent.getActivity(
             context, 0, intent,
@@ -66,7 +57,14 @@ object NotificationHelper {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(id, n)
+        // 関所を通して送る（出せない状態なら false が返り、通知は出ない）
+        val posted = NotifyGate.post(context, id, n)
+
+        // ─── 通知履歴に記録（日本時間）。出せなかった場合も「未達」として残す ───
+        val jstNow = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.JAPAN)
+            .apply { timeZone = TimeZone.getTimeZone("Asia/Tokyo") }
+            .format(Date())
+        NotifLog.append(context, NotifLog.Entry(jstNow, title, text, posted))
+        return posted
     }
 }

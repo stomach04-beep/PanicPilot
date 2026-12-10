@@ -15,7 +15,7 @@ android {
         applicationId = "com.example.panicpilot"
         minSdk = 31
         targetSdk = 36
-        versionCode = 39
+        versionCode = 40
         // 2026-12-09 v2.3.23: 米国・過去局面の16枚を「日付・名前＋代表成績」の見出しにたたむ（FoldSection・最新の局面だけ開く）
         // 2026-10-24 v2.3.15: 損益・騰落率の色（プラス緑・マイナス赤）を手直し前の仕様に戻した（ユーザー指示）
         // 2026-10-15 v2.3.10: 日次チェックを毎日16:30のアラーム（setExactAndAllowWhileIdle の自己連鎖）で起動。
@@ -30,7 +30,7 @@ android {
         // 2026-10-25 v2.3.17: 損益・増減の色を＋赤・−青に（APP_RULES.md B3）
         // 2026-11-01 v2.3.19: 見出しの左にアプリアイコン、見出しの後ろに Gemini で描いた絵（案3-3・UiKit の HeaderBackdrop／HeaderAppIcon）
         // 2026-11-15 v2.3.20: 取得失敗の通知の理由を日本語に（英語の原文はログと端末内の記録へ）
-        versionName = "2.3.23" // 2026-11-29 v2.3.22: UiKit 8章（下落率・5日リターン・1306の価格を光らせる／推移グラフをなぞって読む／3段の買いと1306の段を StepProgress で）／2026-11-29: タブの中身を下に引いて更新（PullToRefreshBox）／2026-11-15: 取得失敗の通知の理由を日本語に／2026-10-24: 見出しと中身の境目に1本の線（v2.3.15: 損益・騰落率の色を手直し前に戻した／v2.3.14: 見た目を表示の決まり UiKit に）
+        versionName = "2.3.24" // 2026-11-29 v2.3.22: UiKit 8章（下落率・5日リターン・1306の価格を光らせる／推移グラフをなぞって読む／3段の買いと1306の段を StepProgress で）／2026-11-29: タブの中身を下に引いて更新（PullToRefreshBox）／2026-11-15: 取得失敗の通知の理由を日本語に／2026-10-24: 見出しと中身の境目に1本の線（v2.3.15: 損益・騰落率の色を手直し前に戻した／v2.3.14: 見た目を表示の決まり UiKit に）
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

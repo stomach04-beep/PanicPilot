@@ -59,7 +59,9 @@ class DailyCheckWorker(
             // 通知は日本語の理由、端末内の記録には英語の原文も添える（run-as で原因を追えるように）
             val reason = failReason(e)
             val (streak, counted) = recordFetchFailure(ctx, reason = "$reason ｜原文: ${rawReason(e)}")
-            // 2日連続で失敗したら警告通知（同じ日に二重通知しないよう counted でガード）
+            // 2日連続で失敗したら警告通知（同じ日に二重通知しないよう counted でガード）。
+            // 通知が切られていて出せなくても、失敗が続けば翌日また試すので「二度と鳴らない」にはならない
+            // （counted は失敗日数の記録で「通知済み」の印ではない。米国・1306 の取得失敗も同じ作り）
             if (counted && streak >= FAIL_NOTIFY_THRESHOLD) {
                 NotificationHelper.notify(
                     ctx, NOTIF_ID_FETCH_FAIL,
@@ -80,12 +82,16 @@ class DailyCheckWorker(
         val pos = saved.position
 
         // ─── 通知判定 ───
-        fun fireOnce(key: String, id: Int, title: String, text: String) {
+        // 「変わった日」に1回だけ鳴らす。出せたときだけ印を付け、通知済みなら true を返す（LESSON-181）。
+        // 消灯・ロック解除は時刻に意味がある合図で、変化の検出（lastLevel・retreatedAt）は出せなくても先へ進む。
+        // そのため通知OFFの日の分は翌日以降に遅れて鳴らない（同じ日の2回目の判定でも変化はもう検出されない）。
+        // 状態が続く撤退だけは下の settlePending で出し直す
+        fun fireOnce(key: String, id: Int, title: String, text: String): Boolean {
             val fullKey = "$key:${status.dataDate}"
-            if (fullKey !in notified) {
-                NotificationHelper.notify(ctx, id, title, text)
-                notified.add(fullKey)
-            }
+            if (fullKey in notified) return true
+            val posted = NotificationHelper.notify(ctx, id, title, text)
+            if (posted) notified.add(fullKey)
+            return posted
         }
 
         // ─── 消灯の判定（点灯していたものが消えた瞬間を知らせる） ───
@@ -132,9 +138,13 @@ class DailyCheckWorker(
         // 指数が-35%を割ったら全売却し、-3%まで回復するまで新規出動しない。
         // 過去10年では一度も発動せず、発動したのは1990/2000/2007の3回だけ
         var retreatedAt = saved.retreatedAt
+        // 撤退は状態が続く合図＝「出せたときだけ記録」型。割れた日に通知が切られていたら、
+        // ラインを割っている間は次の判定でもう一度試す（その日の値で出し直す。上に戻ったら出さない）
+        val retreatAttempt = status.sigRetreat &&
+            (retreatedAt == null || EpisodeNotifier.shouldRetry(notified, "retreat", status.sigRetreat))
         if (status.sigRetreat) {
-            if (retreatedAt == null) {
-                retreatedAt = status.dataDate
+            if (retreatAttempt) {
+                if (retreatedAt == null) retreatedAt = status.dataDate
                 fireOnce(
                     "retreat", NOTIF_ID_RETREAT, "🛑 撤退シグナル（52週高値-35%割れ）",
                     "日経平均 ${fmt(status.indexLast)}円が撤退ライン" +
@@ -152,11 +162,17 @@ class DailyCheckWorker(
                 "日経平均が52週高値-3%まで回復しました。次の点灯から通常どおり出動できます"
             )
         }
+        // 撤退の合図が出せたか（当日の印があるか）を見て、やり直しの印を付ける／外す
+        EpisodeNotifier.settlePending(
+            notified, "retreat", active = status.sigRetreat, attempted = retreatAttempt,
+            posted = "retreat:${status.dataDate}" in notified
+        )
         val lockedOut = retreatedAt != null
 
         // ─── 点灯・買い増し・高値圏の通知（v2.3.7〜: 状態が続く間は1回だけ＝エピソード単位） ───
         // 旧方式は「種類＋データ日付」だったので、点灯が続く間は毎営業日同じ通知が届いていた（LESSON-211）。
-        // 消灯・撤退・ロック解除は「変わった日」だけ鳴る作りなので従来の fireOnce のまま
+        // 消灯・撤退・ロック解除は「変わった日」だけ鳴る作りなので従来の fireOnce のまま。
+        // どの合図も、通知が切られていて出せなかった回は印を付けない（EpisodeNotifier.episode の説明を参照）
         val today = status.dataDate
         val reasons = buildList {
             if (status.sigDd) add("52週高値から${fmtPct(status.dd52w)}")
@@ -222,11 +238,12 @@ class DailyCheckWorker(
 
         // 通知キーの肥大防止: 30件を超えたら当日データ分だけ残す
         // （米国キーは日付が違うので、米国側の当日データ分も一緒に残す）
-        // エピソード中の印（"ep:"）は日付を持たないので必ず残す（消すと翌日また鳴る）
+        // エピソード中の印（"ep:"）は日付を持たないので必ず残す（消すと翌日また鳴る）。
+        // 出し直し待ちの印（"pend:"）も残す（消すと撤退の合図が出せないまま終わる）
         val usDate = saved.usStatus?.dataDate
         val keep = if (notified.size <= 30) notified
                    else notified.filter {
-                       it.startsWith("ep:") ||
+                       it.startsWith("ep:") || it.startsWith(EpisodeNotifier.PENDING_PREFIX) ||
                            it.endsWith(status.dataDate) || (usDate != null && it.endsWith(usDate))
                    }.toMutableSet()
 
@@ -273,12 +290,13 @@ class DailyCheckWorker(
         val notified = saved.notifiedKeys.toMutableSet()
         val pos = saved.usPosition
 
-        fun fireOnce(key: String, id: Int, title: String, text: String) {
+        // 日本側と同じ：出せたときだけ印を付け、通知済みなら true を返す（消灯・ロック解除は遅れて鳴らさない）
+        fun fireOnce(key: String, id: Int, title: String, text: String): Boolean {
             val fullKey = "$key:${us.dataDate}"
-            if (fullKey !in notified) {
-                NotificationHelper.notify(ctx, id, title, text)
-                notified.add(fullKey)
-            }
+            if (fullKey in notified) return true
+            val posted = NotificationHelper.notify(ctx, id, title, text)
+            if (posted) notified.add(fullKey)
+            return posted
         }
 
         // ─── 消灯（米国はDEEP/CALMの2値。浅い点灯は無い） ───
@@ -303,9 +321,12 @@ class DailyCheckWorker(
         // ─── 撤退ライン（S&P500が52週高値-35%割れ）とロックの管理 ───
         // 検証46 Part3: 合成3倍の最悪-84.6%→-63.4%、2008-06の-83%はロックで丸ごと回避
         var usRetreatedAt = saved.usRetreatedAt
+        // 日本側と同じ：撤退は「出せたときだけ記録」型。出せなかったらラインを割っている間は次の判定で出し直す
+        val usRetreatAttempt = us.sigRetreat &&
+            (usRetreatedAt == null || EpisodeNotifier.shouldRetry(notified, "us_retreat", us.sigRetreat))
         if (us.sigRetreat) {
-            if (usRetreatedAt == null) {
-                usRetreatedAt = us.dataDate
+            if (usRetreatAttempt) {
+                if (usRetreatedAt == null) usRetreatedAt = us.dataDate
                 fireOnce(
                     "us_retreat", NOTIF_ID_US_RETREAT, "🛑 米国：撤退シグナル（52週高値-35%割れ）",
                     "S&P500 ${fmt(us.indexLast)}が撤退ライン${fmt(us.retreatLine)}を割りました。" +
@@ -320,6 +341,12 @@ class DailyCheckWorker(
                 "S&P500が52週高値-3%まで回復しました。次の点灯から通常どおり出動できます"
             )
         }
+
+        // 撤退の合図が出せたか（当日の印があるか）を見て、やり直しの印を付ける／外す
+        EpisodeNotifier.settlePending(
+            notified, "us_retreat", active = us.sigRetreat, attempted = usRetreatAttempt,
+            posted = "us_retreat:${us.dataDate}" in notified
+        )
 
         // ─── 点灯・買い増し・出口（v2.3.7〜: 状態が続く間は1回だけ＝エピソード単位。日本側と同じ） ───
         val today = us.dataDate
@@ -413,9 +440,12 @@ class DailyCheckWorker(
         val prevClockStart = saved.tpxLastClockStart
         val notified = saved.tpxNotifiedKeys.toMutableSet()
 
+        // 出せたときだけ印を付ける（LESSON-181）。時計スタート・段の到達・タイムアウトは
+        // エピソードの間ずっと続く状態なので、通知OFFで出せなかった分は次の判定でもう一度試す
+        // （通信は増えない。履歴の未達は NotifLog が1件にまとめる）。
+        // エピソード終了だけは「変わった日」の合図で、前回値（tpxLastClockStart）が先へ進むため出し直さない
         fun fireOnce(key: String, id: Int, title: String, text: String) {
-            if (key !in notified) {
-                NotificationHelper.notify(ctx, id, title, text)
+            if (key !in notified && NotificationHelper.notify(ctx, id, title, text)) {
                 notified.add(key)
             }
         }
@@ -534,7 +564,7 @@ class DailyCheckWorker(
     /** 「状態が続いている間は1回だけ」通知する。判定本体は EpisodeNotifier（単体テストあり）に1か所だけ置く */
     private fun episode(
         notified: MutableSet<String>, key: String, active: Boolean, today: String,
-        fire: () -> Unit
+        fire: () -> Boolean   // 通知を出し、出せたら true（NotificationHelper.notify の戻り値をそのまま返す）
     ) = EpisodeNotifier.episode(notified, key, active, today, fire)
 
     companion object {

@@ -618,8 +618,10 @@ class DailyCheckWorker(
          * YahooChart は「3回とも失敗 [SocketTimeoutException: timeout / HTTP 429]」のように
          * 各回の失敗を [ ] の中に英語で並べるので、型の判定だけでなく文字列全体からも分類する。
          * 戻り値に英単語を入れない（HTTP と数字だけは可）。100字以内
+         * showCode=false のときは HTTP の番号も付けない＝画面用（APP_RULES H1「エラー番号は画面に出さない」）。
+         * 通知は従来どおり番号つき（既定 true）
          */
-        fun failReasonJa(e: Throwable): String {
+        fun failReasonJa(e: Throwable, showCode: Boolean = true): String {
             // cause の連鎖を全部たどる（自己参照で無限ループしないよう10段まで）
             val chain = generateSequence(e) { t -> t.cause?.takeIf { it !== t } }.take(10).toList()
             val text = chain.joinToString(" / ") { "${it.javaClass.simpleName}: ${it.message ?: ""}" }
@@ -634,7 +636,7 @@ class DailyCheckWorker(
                 chain.any { it is java.net.UnknownHostException } || "unknownhost" in low ->
                     "接続できない（ネットが切れているか、住所を引けない）"
                 httpCode != null ->
-                    "相手のサーバーの応答が異常（HTTP $httpCode）"
+                    if (showCode) "相手のサーバーの応答が異常（HTTP $httpCode）" else "相手のサーバーの応答が異常"
                 chain.any { it is java.io.IOException } ||
                     listOf("connectexception", "socketexception", "ioexception", "sslexception").any { it in low } ->
                     "接続できない（ネットか相手のサーバーの不調）"

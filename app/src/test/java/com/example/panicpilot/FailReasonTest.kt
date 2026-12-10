@@ -76,4 +76,34 @@ class FailReasonTest {
         assertEquals("想定外のエラー（詳しくはログ）", r)
         assertNoEnglish(r)
     }
+
+    /**
+     * 画面の経路（MainActivity.screenFailReason → failReasonJa）でも、
+     * 未知の英語の例外は生の文を一切含まず、決まった日本語の文になる（2026-12-10 B12・APP_RULES H1）
+     */
+    @Test
+    fun 画面向け_未知の英語の例外は生の文を含まない決まった文() {
+        val raw = "Unexpected token at offset 42 in payload"
+        val r = DailyCheckWorker.failReasonJa(IllegalStateException(raw))
+        assertEquals("想定外のエラー（詳しくはログ）", r)
+        assertFalse("生の文が混ざっている: $r", r.contains(raw))
+        assertFalse("型名が混ざっている: $r", r.contains("IllegalStateException"))
+        assertNoEnglish(r)
+    }
+
+    /** message が null の Error（Exception でない Throwable）でも決まった文になる */
+    @Test
+    fun 画面向け_messageの無いErrorも決まった文() {
+        val r = DailyCheckWorker.failReasonJa(StackOverflowError())
+        assertEquals("想定外のエラー（詳しくはログ）", r)
+        assertNoEnglish(r)
+    }
+
+    /** 画面向け（showCode=false）は HTTP の番号を出さない（APP_RULES H1「エラー番号は画面に出さない」） */
+    @Test
+    fun 画面向け_HTTPの番号は出さない() {
+        val r = DailyCheckWorker.failReasonJa(IllegalStateException("3回とも失敗 [HTTP 429]"), showCode = false)
+        assertEquals("3回とも失敗：相手のサーバーの応答が異常", r)
+        assertFalse("番号が混ざっている: $r", r.contains("429") || r.contains("HTTP"))
+    }
 }

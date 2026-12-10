@@ -3,6 +3,7 @@ package com.example.panicpilot
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,6 +72,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,6 +96,19 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/**
+ * 画面に出す取得失敗の理由を作る（2026-12-10 横断点検 B12・APP_RULES H1）。
+ * 例外の生の文（英語の e.message）は画面に出さず、型名つきで Log.w にだけ残す。
+ * 画面の文は通知と同じ DailyCheckWorker.failReasonJa（日本語の決まった文）を使う＝通知と画面で理由の言い方をそろえる。
+ * runCatching は取り消し（CancellationException）まで捕まえるので、それは投げ直して止めを効かせる
+ */
+private fun screenFailReason(where: String, t: Throwable): String {
+    if (t is CancellationException) throw t
+    Log.w("MainActivity", "${where}の取得失敗の原文: ${DailyCheckWorker.rawReason(t)}", t)
+    // 画面では HTTP の番号も出さない（決まり H1。番号は上の Log.w の原文に残る）
+    return DailyCheckWorker.failReasonJa(t, showCode = false)
 }
 
 @Composable
@@ -159,11 +174,11 @@ private fun AppRoot() {
             jpResult.onSuccess {
                 status = it
                 lastError = null
-            }.onFailure { lastError = it.message ?: "不明なエラー" }
+            }.onFailure { lastError = screenFailReason("日本", it) }
             usResult.onSuccess {
                 usStatus = it
                 usLastError = null
-            }.onFailure { usLastError = it.message ?: "不明なエラー" }
+            }.onFailure { usLastError = screenFailReason("米国", it) }
             // 金ETF（314A）も独立取得。失敗しても他を巻き込まない fail-soft
             val goldResult = withContext(Dispatchers.IO) {
                 runCatching { GoldFetcher.fetch() }

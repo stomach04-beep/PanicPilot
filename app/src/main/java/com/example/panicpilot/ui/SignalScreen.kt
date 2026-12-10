@@ -277,6 +277,7 @@ internal fun NoDataPanel(lastError: String?, what: String) {
                 Text("${what}のデータ取得に失敗しました",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold, color = Sem.fg(Tone.CRIT))
+                // lastError は MainActivity の screenFailReason が作る日本語の決まった文だけ（例外の生の文は記録のみ。APP_RULES H1）
                 Text(lastError, style = MaterialTheme.typography.bodyMedium)
                 NoteText("通信状態を確かめて、右上の更新ボタンで取り直してください。")
             } else {

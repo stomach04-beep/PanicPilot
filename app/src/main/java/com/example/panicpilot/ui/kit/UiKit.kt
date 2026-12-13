@@ -878,6 +878,9 @@ fun ScreenTabs(
     transparent: Boolean = false,
     // タブの列の右端に置くもの（歯車など。2026-11-02 追加）。タブとは別の48dpのボタンで、選択状態には関わらない
     trailing: (@Composable () -> Unit)? = null,
+    // 各タブに付ける Modifier（表示の位置ごと。2026-12-13 追加）。タブの並べ替えの長押し（TabOrderLongPress）が
+    // 横に送れる列でタブの実際の位置を知るのに使う。見た目と動きは変えない
+    tabModifier: (Int) -> Modifier = { Modifier },
     onSelect: (Int) -> Unit,
 ) {
     val container = if (transparent) MaterialTheme.colorScheme.background.copy(alpha = HeaderTabScrimAlpha) else MaterialTheme.colorScheme.background
@@ -885,6 +888,7 @@ fun ScreenTabs(
         titles.forEachIndexed { i, t ->
             Tab(
                 selected = selected == i,
+                modifier = tabModifier(i),
                 onClick = { onSelect(i) },
                 text = { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )

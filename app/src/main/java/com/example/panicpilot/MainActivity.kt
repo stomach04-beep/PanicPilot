@@ -69,6 +69,7 @@ import com.example.panicpilot.ui.kit.HeaderBackdrop
 import com.example.panicpilot.ui.kit.HeaderDivider
 import com.example.panicpilot.ui.kit.ScreenHeader
 import com.example.panicpilot.ui.kit.rememberTabOrder
+import com.example.panicpilot.ui.kit.TabOrderLongPress
 import androidx.compose.ui.res.painterResource
 import com.example.panicpilot.ui.theme.PanicPilotTheme
 import java.text.SimpleDateFormat
@@ -275,19 +276,25 @@ private fun AppRoot() {
             // ─── 1段目: 市場切替（日本 / 米国） ───
             // 1段目と2段目の間には線を入れない（境目の線は2段目の下だけ）
             // 並べ替えに対応：名前は並べ替えた順に回し、選択・押したときの番号は元の番号（market）で扱う
-            TabRow(selectedTabIndex = marketOrder.indexOf(market), divider = {}) {
-                marketOrder.forEach { i ->
-                    Tab(selected = market == i, onClick = { market = i },
-                        text = { Text(MARKET_TABS[i]) })
+            // どの段もタブを長押しして、そのまま左右に動かすと並びが入れ替わる（APP_RULES.md A9）。
+            // 各タブに slot(表示の位置) を付けて、実際の位置を長押しの部品へ知らせる
+            TabOrderLongPress("market", MARKET_TABS) { slot ->
+                TabRow(selectedTabIndex = marketOrder.indexOf(market), divider = {}) {
+                    marketOrder.forEachIndexed { pos, i ->
+                        Tab(selected = market == i, onClick = { market = i }, modifier = slot(pos),
+                            text = { Text(MARKET_TABS[i]) })
+                    }
                 }
             }
             // ─── 2段目: 市場ごとの機能タブ ───
             if (market == 0) {
-                ScrollableTabRow(selectedTabIndex = jpOrder.indexOf(jpTab), edgePadding = 8.dp,
-                    divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
-                    jpOrder.forEach { i ->
-                        Tab(selected = jpTab == i, onClick = { jpTab = i },
-                            text = { Text(JP_TABS[i]) })
+                TabOrderLongPress("jp", JP_TABS) { slot ->
+                    ScrollableTabRow(selectedTabIndex = jpOrder.indexOf(jpTab), edgePadding = 8.dp,
+                        divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
+                        jpOrder.forEachIndexed { pos, i ->
+                            Tab(selected = jpTab == i, onClick = { jpTab = i }, modifier = slot(pos),
+                                text = { Text(JP_TABS[i]) })
+                        }
                     }
                 }
                 PullArea(loading, onRefresh = { refresh() }) {
@@ -320,11 +327,13 @@ private fun AppRoot() {
                 }
                 } // PullArea の終わり（日本）
             } else if (market == 1) {
-                ScrollableTabRow(selectedTabIndex = usOrder.indexOf(usTab), edgePadding = 8.dp,
-                    divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
-                    usOrder.forEach { i ->
-                        Tab(selected = usTab == i, onClick = { usTab = i },
-                            text = { Text(US_TABS[i]) })
+                TabOrderLongPress("us", US_TABS) { slot ->
+                    ScrollableTabRow(selectedTabIndex = usOrder.indexOf(usTab), edgePadding = 8.dp,
+                        divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
+                        usOrder.forEachIndexed { pos, i ->
+                            Tab(selected = usTab == i, onClick = { usTab = i }, modifier = slot(pos),
+                                text = { Text(US_TABS[i]) })
+                        }
                     }
                 }
                 PullArea(loading, onRefresh = { refresh() }) {
@@ -360,11 +369,13 @@ private fun AppRoot() {
                 // ─── 金スリーブ（v2.3）───
                 // 日米と違い「シグナル」タブが無い。金のタイミングルールは24本総当たり＋
                 // プラセボ検定で全部棄却されたので、当てにいく画面をあえて作っていない
-                ScrollableTabRow(selectedTabIndex = goldOrder.indexOf(goldTab), edgePadding = 8.dp,
-                    divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
-                    goldOrder.forEach { i ->
-                        Tab(selected = goldTab == i, onClick = { goldTab = i },
-                            text = { Text(GOLD_TABS[i]) })
+                TabOrderLongPress("gold", GOLD_TABS) { slot ->
+                    ScrollableTabRow(selectedTabIndex = goldOrder.indexOf(goldTab), edgePadding = 8.dp,
+                        divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
+                        goldOrder.forEachIndexed { pos, i ->
+                            Tab(selected = goldTab == i, onClick = { goldTab = i }, modifier = slot(pos),
+                                text = { Text(GOLD_TABS[i]) })
+                        }
                     }
                 }
                 PullArea(loading, onRefresh = { refresh() }) {

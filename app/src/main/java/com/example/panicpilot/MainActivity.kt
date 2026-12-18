@@ -62,10 +62,14 @@ import com.example.panicpilot.ui.UsEvidenceScreen
 import com.example.panicpilot.ui.UsPlanScreen
 import com.example.panicpilot.ui.UsSignalScreen
 import com.example.panicpilot.ui.UsTrendScreen
+import com.example.panicpilot.ui.SettingsScreen
+import com.example.panicpilot.ui.kit.GearButton
 import com.example.panicpilot.ui.kit.HeaderAppIcon
 import com.example.panicpilot.ui.kit.HeaderBackdrop
 import com.example.panicpilot.ui.kit.HeaderDivider
 import com.example.panicpilot.ui.kit.ScreenHeader
+import com.example.panicpilot.ui.kit.rememberTabOrder
+import com.example.panicpilot.ui.kit.TabOrderLongPress
 import androidx.compose.ui.res.painterResource
 import com.example.panicpilot.ui.theme.PanicPilotTheme
 import java.text.SimpleDateFormat
@@ -111,6 +115,19 @@ private fun screenFailReason(where: String, t: Throwable): String {
     return DailyCheckWorker.failReasonJa(t, showCode = false)
 }
 
+/*
+ * 4本のタブの列の名前（既定の並び。番号がそのまま「元の番号」＝AppRoot の when が振り分けに使う番号）。
+ * 名前がそのまま並び順の保存の目印になるので、文字（絵文字を含む）を変えない（TabOrder・2026-12-13）
+ */
+/** 1段目：市場（0=日本 1=米国 2=金） */
+val MARKET_TABS = listOf("🇯🇵 日本", "🇺🇸 米国", "🥇 金")
+/** 2段目：日本株の機能タブ */
+val JP_TABS = listOf("シグナル", "推移", "出動", "根拠", "過去局面", "履歴")
+/** 2段目：米国株の機能タブ */
+val US_TABS = listOf("シグナル", "推移", "出動", "根拠", "過去局面", "履歴")
+/** 2段目：金の機能タブ */
+val GOLD_TABS = listOf("計画", "配分", "根拠")
+
 @Composable
 private fun AppRoot() {
     val context = LocalContext.current
@@ -122,10 +139,19 @@ private fun AppRoot() {
     var lastError by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     // v2.0: タブを「市場（日本/米国）→ 機能」の2階層に。タブ位置は市場ごとに別々に覚える
-    var market by remember { mutableIntStateOf(0) }   // 0=日本 1=米国 2=金
-    var jpTab by remember { mutableIntStateOf(0) }
-    var usTab by remember { mutableIntStateOf(0) }
-    var goldTab by remember { mutableIntStateOf(0) }
+    // 2026-12-13：4本のタブの列はそれぞれ並び順を入れ替えられる作り（TabOrder・screen は market/jp/us/gold）。
+    // xxOrder は「表示の位置 → 元の番号」。market・xxTab は元の番号のまま持ち、中身の when は元の番号で振り分ける。
+    // 開いた直後はそれぞれの列の左端のタブ
+    val marketOrder = rememberTabOrder("market", MARKET_TABS)
+    val jpOrder = rememberTabOrder("jp", JP_TABS)
+    val usOrder = rememberTabOrder("us", US_TABS)
+    val goldOrder = rememberTabOrder("gold", GOLD_TABS)
+    var market by remember { mutableIntStateOf(marketOrder.first()) }   // 0=日本 1=米国 2=金
+    var jpTab by remember { mutableIntStateOf(jpOrder.first()) }
+    var usTab by remember { mutableIntStateOf(usOrder.first()) }
+    var goldTab by remember { mutableIntStateOf(goldOrder.first()) }
+    // 設定画面を開いているか（見出しの歯車で開く1段深い画面。戻ると直前のタブのまま・APP_RULES A5）
+    var showSettings by remember { mutableStateOf(false) }
     // 撤退ライン割れの日（null なら通常運用）。設定・解除するのは DailyCheckWorker だけ
     var retreatedAt by remember { mutableStateOf<String?>(null) }
 
@@ -206,6 +232,12 @@ private fun AppRoot() {
         refresh()
     }
 
+    // 設定画面は主画面と入れ替える（状態は AppRoot が持ったままなので、戻るとタブ位置も保たれる）
+    if (showSettings) {
+        SettingsScreen(onBack = { showSettings = false })
+        return
+    }
+
     Scaffold(
         topBar = {
             // 2026-10-23 表示の決まり UiKit: TopAppBar をやめ、背景と同じ色の見出し1段（ScreenHeader）に。
@@ -232,6 +264,8 @@ private fun AppRoot() {
                         IconButton(onClick = { refresh() }) {
                             Icon(Icons.Default.Refresh, contentDescription = "更新")
                         }
+                        // 2026-12-13：設定画面（タブの並び順）への入口
+                        GearButton(onClick = { showSettings = true })
                     }
                 )
             }
@@ -241,21 +275,27 @@ private fun AppRoot() {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             // ─── 1段目: 市場切替（日本 / 米国） ───
             // 1段目と2段目の間には線を入れない（境目の線は2段目の下だけ）
-            TabRow(selectedTabIndex = market, divider = {}) {
-                listOf("🇯🇵 日本", "🇺🇸 米国", "🥇 金").forEachIndexed { i, label ->
-                    Tab(selected = market == i, onClick = { market = i },
-                        text = { Text(label) })
+            // 並べ替えに対応：名前は並べ替えた順に回し、選択・押したときの番号は元の番号（market）で扱う
+            // どの段もタブを長押しして、そのまま左右に動かすと並びが入れ替わる（APP_RULES.md A9）。
+            // 各タブに slot(表示の位置) を付けて、実際の位置を長押しの部品へ知らせる
+            TabOrderLongPress("market", MARKET_TABS) { slot ->
+                TabRow(selectedTabIndex = marketOrder.indexOf(market), divider = {}) {
+                    marketOrder.forEachIndexed { pos, i ->
+                        Tab(selected = market == i, onClick = { market = i }, modifier = slot(pos),
+                            text = { Text(MARKET_TABS[i]) })
+                    }
                 }
             }
             // ─── 2段目: 市場ごとの機能タブ ───
             if (market == 0) {
-                ScrollableTabRow(selectedTabIndex = jpTab, edgePadding = 8.dp,
-                    divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
-                    listOf("シグナル", "推移", "出動", "根拠", "過去局面", "履歴")
-                        .forEachIndexed { i, label ->
-                            Tab(selected = jpTab == i, onClick = { jpTab = i },
-                                text = { Text(label) })
+                TabOrderLongPress("jp", JP_TABS) { slot ->
+                    ScrollableTabRow(selectedTabIndex = jpOrder.indexOf(jpTab), edgePadding = 8.dp,
+                        divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
+                        jpOrder.forEachIndexed { pos, i ->
+                            Tab(selected = jpTab == i, onClick = { jpTab = i }, modifier = slot(pos),
+                                text = { Text(JP_TABS[i]) })
                         }
+                    }
                 }
                 PullArea(loading, onRefresh = { refresh() }) {
                 when (jpTab) {
@@ -287,13 +327,14 @@ private fun AppRoot() {
                 }
                 } // PullArea の終わり（日本）
             } else if (market == 1) {
-                ScrollableTabRow(selectedTabIndex = usTab, edgePadding = 8.dp,
-                    divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
-                    listOf("シグナル", "推移", "出動", "根拠", "過去局面", "履歴")
-                        .forEachIndexed { i, label ->
-                            Tab(selected = usTab == i, onClick = { usTab = i },
-                                text = { Text(label) })
+                TabOrderLongPress("us", US_TABS) { slot ->
+                    ScrollableTabRow(selectedTabIndex = usOrder.indexOf(usTab), edgePadding = 8.dp,
+                        divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
+                        usOrder.forEachIndexed { pos, i ->
+                            Tab(selected = usTab == i, onClick = { usTab = i }, modifier = slot(pos),
+                                text = { Text(US_TABS[i]) })
                         }
+                    }
                 }
                 PullArea(loading, onRefresh = { refresh() }) {
                 when (usTab) {
@@ -328,11 +369,13 @@ private fun AppRoot() {
                 // ─── 金スリーブ（v2.3）───
                 // 日米と違い「シグナル」タブが無い。金のタイミングルールは24本総当たり＋
                 // プラセボ検定で全部棄却されたので、当てにいく画面をあえて作っていない
-                ScrollableTabRow(selectedTabIndex = goldTab, edgePadding = 8.dp,
-                    divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
-                    listOf("計画", "配分", "根拠").forEachIndexed { i, label ->
-                        Tab(selected = goldTab == i, onClick = { goldTab = i },
-                            text = { Text(label) })
+                TabOrderLongPress("gold", GOLD_TABS) { slot ->
+                    ScrollableTabRow(selectedTabIndex = goldOrder.indexOf(goldTab), edgePadding = 8.dp,
+                        divider = { HeaderDivider() }) {   // 見出しの塊と中身の境目の線
+                        goldOrder.forEachIndexed { pos, i ->
+                            Tab(selected = goldTab == i, onClick = { goldTab = i }, modifier = slot(pos),
+                                text = { Text(GOLD_TABS[i]) })
+                        }
                     }
                 }
                 PullArea(loading, onRefresh = { refresh() }) {

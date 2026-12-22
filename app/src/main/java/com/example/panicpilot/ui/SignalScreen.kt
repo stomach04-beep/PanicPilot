@@ -198,8 +198,8 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
             // v2.3.22：1306の価格は更新で表示が変わったら行を一瞬光らせる（UiKit 18。色は前の値→今の値の向き）
             val tpxShown = "${Fmt.withUnit(tpx.close, 1, "円")}\n（52週高値から${Fmt.pct(tpx.dd52w * 100, 1)}）"
             val tpxFlash = rememberFlashColor(tpx.close)
-            InfoRow("1306 現在値", tpxShown,
-                Modifier.flashOnChange(key = tpxShown, color = tpxFlash), labelWidth = 104.dp)
+            InfoRow("1306 現在値", tpxShown, labelWidth = 104.dp, modifier =
+                Modifier.flashOnChange(key = tpxShown, color = tpxFlash))
             if (tpx.clockRunning) {
                 InfoRow("時計", "${tpx.clockStartDate}開始\n${tpx.elapsedBiz}営業日経過\n" +
                     (if (tpx.timedOut) "（60日超過）" else "（60日で残投入）"), labelWidth = 72.dp)

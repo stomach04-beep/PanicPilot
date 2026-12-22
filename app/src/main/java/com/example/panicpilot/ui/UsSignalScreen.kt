@@ -323,9 +323,9 @@ private fun UsPositionTracker(
                 InfoRow("現在 S&P500", "%,.0f\n（基準比 %+.1f%%）"
                     .format(it.indexLast, (it.indexLast / pos.baseIndex - 1) * 100), labelWidth = 112.dp)
                 // しきい値は UsMarketStatus 側の定義を参照する（数値を直書きしない）
-                InfoRow("出口ライン（利確）", "%,.0f\n（52週高値%.0f%%）"
+                InfoRow("出口ライン\n（利確）", "%,.0f\n（52週高値%.0f%%）"
                     .format(it.exitLine, UsMarketStatus.TH_EXIT * 100), labelWidth = 112.dp)
-                InfoRow("撤退ライン（損切り）", "%,.0f\n（52週高値%.0f%%）"
+                InfoRow("撤退ライン\n（損切り）", "%,.0f\n（52週高値%.0f%%）"
                     .format(it.retreatLine, UsMarketStatus.TH_RETREAT * 100), labelWidth = 112.dp)
                 if (it.recovered) {
                     Text("🏁 出口シグナル点灯中！ SPXL全売却のタイミングです",

@@ -104,7 +104,8 @@ class PcScreenTest {
     private val allowed: Set<String> = setOf(
         // 横に送れるタブの列で画面の外に出た2つのタブ名（幅がつぶれた四角どうしが重なる）。画像では重なっていない
         "crash_episode OVERLAP「2026-07」「2026-03」",
-        // 明るい表示だけで出る緑の文字（2.9）。＋の色分けは変えない決まり。本物のアプリは暗い表示に固定されていて出ない
+        // 明るい表示だけで出る緑の文字（2.9）。画面に直書きされた緑で、本物のアプリは暗い表示に固定されていて出ない。
+        // 色は勝手に変えず、気づきとして報告する
         "us_crash PALE「VIX≥30 ＝ 確信度高（満額）の局面」2.9",
         "us_crash_open PALE「VIX≥30 ＝ 確信度高（満額）の局面」2.9",
     )
@@ -347,6 +348,7 @@ class PcScreenTest {
             shoot("us_plan_long", listOf("億円"), tall = 1400, navigate = { type(0, "999999") }) { UsPlan(PcSample.usStrong) } +
             shoot("us_plan_locked", listOf("撤退ロック中"), tall = 1600) { UsPlan(PcSample.usRetreat, retreatedAt = "2025-12-15") } +
             shoot("us_plan_position", listOf("出動中のポジション（米国）"), tall = 1200) { UsPlan(PcSample.usStrong, PcSample.posUs) } +
+            shoot("us_plan_position_recovered", listOf("出口シグナル点灯中"), tall = 1300) { UsPlan(PcSample.usCalm, PcSample.posUs) } +
             shoot("us_plan_position_retreat", listOf("撤退シグナル点灯中"), tall = 1400) { UsPlan(PcSample.usRetreat, PcSample.posUs, "2025-12-15") }
     )
 

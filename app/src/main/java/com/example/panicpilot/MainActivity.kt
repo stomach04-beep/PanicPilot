@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.panicpilot.data.GoldFetcher
@@ -248,7 +249,8 @@ private fun AppRoot() {
             // 雄牛の絵が右上の更新・設定ボタンとかぶるので、ボタン2つぶん手前（左）へ寄せる（2026-11-01 ユーザー指示）
             HeaderBackdrop(
                 art = painterResource(R.drawable.header_backdrop),
-                modifier = Modifier.statusBarsPadding(),
+                // ボタンの後ろに敷くぼかしが下のタブへはみ出し、右端の「金」が薄くなるので、見出しの範囲で切る（2026-12-22）
+                modifier = Modifier.statusBarsPadding().clipToBounds(),
                 artEndPadding = 96.dp,
             ) {
                 ScreenHeader(

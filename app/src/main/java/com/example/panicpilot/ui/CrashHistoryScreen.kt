@@ -1,5 +1,7 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -271,6 +273,7 @@ private fun StatRow(label: String, value: String, valueColor: Color = Color.Unsp
 }
 
 /** 局面1つぶんの詳細 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EpisodePage(e: CrashEpisode, status: MarketStatus?) {
     // 局面を切り替えたら先頭から表示する（rememberScrollStateのままだと前の局面の
@@ -293,7 +296,9 @@ private fun EpisodePage(e: CrashEpisode, status: MarketStatus?) {
         }
 
         // サマリー（2026-10-25 APP_RULES.md B3: 下落率と12ヶ月後は＋赤・−青。底までの日数は 2026-10-24 の赤のまま）
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // 文字が大きいと5枚が1行に入りきらず、右端の値が1文字ずつ縦に割れるので折り返す
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("点灯日", e.litDate)
             Chip("日経の下落", plainPct(e.dd52w), pnlColor(e.dd52w))
             Chip("点灯回数", "${e.litCount}回")
@@ -372,12 +377,12 @@ private fun EpisodePage(e: CrashEpisode, status: MarketStatus?) {
                 // 表の見出し（12sp・補足色。2026-10-23 表示の決まり UiKit）
                 val headColor = MaterialTheme.colorScheme.onSurfaceVariant
                 Row(Modifier.fillMaxWidth()) {
-                    Text("", Modifier.weight(1.3f), fontSize = 12.sp)
-                    Text("当時", Modifier.weight(0.8f), fontSize = 12.sp,
+                    Text("", Modifier.weight(1.2f), fontSize = 12.sp)
+                    Text("当時", Modifier.weight(0.7f), fontSize = 12.sp,
                         color = headColor, textAlign = TextAlign.End)
-                    Text("いま", Modifier.weight(0.8f), fontSize = 12.sp,
+                    Text("いま", Modifier.weight(0.7f), fontSize = 12.sp,
                         color = headColor, textAlign = TextAlign.End)
-                    Text("点灯ライン", Modifier.weight(0.9f), fontSize = 12.sp,
+                    Text("点灯ライン", Modifier.weight(1.1f), fontSize = 12.sp,
                         color = headColor, textAlign = TextAlign.End)
                 }
                 CompareRow("52週高値からの下落", e.dd52w, status?.let { it.dd52w * 100 },
@@ -479,12 +484,12 @@ private fun CompareRow(label: String, past: Double?, now: Double?, threshold: St
     val sub = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1.3f), fontSize = 12.sp, color = sub)
-        Text(past?.let { String.format("%.1f", it) } ?: "—", Modifier.weight(0.8f),
+        Text(label, Modifier.weight(1.2f), fontSize = 12.sp, color = sub)
+        Text(past?.let { String.format("%.1f", it) } ?: "—", Modifier.weight(0.7f),
             fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-        Text(now?.let { String.format("%.1f", it) } ?: "—", Modifier.weight(0.8f),
+        Text(now?.let { String.format("%.1f", it) } ?: "—", Modifier.weight(0.7f),
             fontSize = 12.sp, color = sub, textAlign = TextAlign.End)
-        Text(threshold, Modifier.weight(0.9f), fontSize = 12.sp,
+        Text(threshold, Modifier.weight(1.1f), fontSize = 12.sp,
             color = sub, textAlign = TextAlign.End)
     }
 }

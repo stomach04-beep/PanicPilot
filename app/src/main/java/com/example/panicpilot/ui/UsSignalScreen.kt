@@ -1,5 +1,6 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -114,7 +115,7 @@ fun UsSignalScreen(
                 InfoRow("52週高値", Fmt.num(status.high52w))
                 InfoRow("出口ライン（高値-3%）", Fmt.num(status.exitLine))
                 InfoRow("撤退ライン（高値-35%）", Fmt.num(status.retreatLine))
-                status.spxl?.let { InfoRow("SPXL（S&P500ブル3倍）", "\$" + Fmt.num(it, 2)) }
+                status.spxl?.let { InfoRow("SPXL\n（S&P500\nブル3倍）", "\$" + Fmt.num(it, 2)) }
                 status.usdJpy?.let { InfoRow("ドル円", Fmt.withUnit(it, 2, "円")) }
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -254,7 +255,7 @@ private fun UsPlanBuilder(
             if (ratio < 1.0) {
                 Text(
                     "確信度が標準のため、予算${usYen(budgetYen)}のうち${usYen(deployYen)}を出します",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -281,7 +282,7 @@ private fun UsPlanBuilder(
                 val perUnitYen = spxl * fx
                 Text(
                     ("SPXL換算: 1回あたり約${floor(tranche / perUnitYen).toInt()}株" +
-                        "（@$%,.2f ≒ %,.0f円）").format(spxl, perUnitYen),
+                        "\n（@$%,.2f ≒ %,.0f円）").format(spxl, perUnitYen),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -319,13 +320,13 @@ private fun UsPositionTracker(
             InfoRow("基準 S&P500", "%,.0f".format(pos.baseIndex))
             InfoRow("予算", usYen(pos.budgetYen))
             status?.let {
-                InfoRow("現在 S&P500", "%,.0f（基準比 %+.1f%%）"
-                    .format(it.indexLast, (it.indexLast / pos.baseIndex - 1) * 100))
+                InfoRow("現在 S&P500", "%,.0f\n（基準比 %+.1f%%）"
+                    .format(it.indexLast, (it.indexLast / pos.baseIndex - 1) * 100), labelWidth = 112.dp)
                 // しきい値は UsMarketStatus 側の定義を参照する（数値を直書きしない）
-                InfoRow("出口ライン（利確）", "%,.0f（52週高値%.0f%%）"
-                    .format(it.exitLine, UsMarketStatus.TH_EXIT * 100))
-                InfoRow("撤退ライン（損切り）", "%,.0f（52週高値%.0f%%）"
-                    .format(it.retreatLine, UsMarketStatus.TH_RETREAT * 100))
+                InfoRow("出口ライン\n（利確）", "%,.0f\n（52週高値%.0f%%）"
+                    .format(it.exitLine, UsMarketStatus.TH_EXIT * 100), labelWidth = 112.dp)
+                InfoRow("撤退ライン\n（損切り）", "%,.0f\n（52週高値%.0f%%）"
+                    .format(it.retreatLine, UsMarketStatus.TH_RETREAT * 100), labelWidth = 112.dp)
                 if (it.recovered) {
                     Text("🏁 出口シグナル点灯中！ SPXL全売却のタイミングです",
                         color = MaterialTheme.colorScheme.error,
@@ -345,9 +346,9 @@ private fun UsPositionTracker(
             Text("買い増しトリガー", fontWeight = FontWeight.SemiBold)
             // v2.3.22：3段の買いの進み具合（UiKit 21。①出動＋②③の済んだ数）。下の②③の行はそのまま残す
             StepProgress(done = pos.filledCount, total = 3, label = "投入")
-            UsTriggerRow("② -5%（S&P500 %,.0f）".format(pos.trigger2),
+            UsTriggerRow("② -5%%\n（S&P500 %,.0f）".format(pos.trigger2),
                 pos.fill2Done, status?.indexLast?.let { it <= pos.trigger2 } == true, onFill2)
-            UsTriggerRow("③ -10%（S&P500 %,.0f）".format(pos.trigger3),
+            UsTriggerRow("③ -10%%\n（S&P500 %,.0f）".format(pos.trigger3),
                 pos.fill3Done, status?.indexLast?.let { it <= pos.trigger3 } == true, onFill3)
             Text("60営業日以内に来なければ残りを投入して完了扱いに",
                 style = MaterialTheme.typography.bodySmall,

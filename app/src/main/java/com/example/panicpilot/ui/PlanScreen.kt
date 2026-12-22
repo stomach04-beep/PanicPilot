@@ -1,5 +1,7 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -146,7 +148,7 @@ private fun PlanBuilder(
             if (ratio < 1.0) {
                 Text(
                     "確信度が標準のため、予算${yen(budgetYen)}のうち${yen(deployYen)}を出します",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -211,13 +213,13 @@ private fun PositionTracker(
             InfoLine("基準 日経平均", "%,.0f円".format(pos.baseIndex))
             InfoLine("予算", yen(pos.budgetYen))
             status?.let {
-                InfoLine("現在 日経平均", "%,.0f円（基準比 %+.1f%%）"
+                InfoLine("現在 日経平均", "%,.0f円\n（基準比 %+.1f%%）"
                     .format(it.indexLast, (it.indexLast / pos.baseIndex - 1) * 100))
                 // しきい値は MarketStatus 側の定義を参照する（0.97 等を直書きしない）
                 // v2.3.5: -3%回復は売却の合図ではない（出口は撤退線のみ。検証50・57）
-                InfoLine("回復ライン（ロック解除）", "%,.0f円（52週高値%.0f%%）"
+                InfoLine("回復ライン（ロック解除）", "%,.0f円\n（52週高値%.0f%%）"
                     .format(it.exitLine, MarketStatus.TH_EXIT * 100))
-                InfoLine("撤退ライン（唯一の出口）", "%,.0f円（52週高値%.0f%%）"
+                InfoLine("撤退ライン（唯一の出口）", "%,.0f円\n（52週高値%.0f%%）"
                     .format(it.retreatLine, MarketStatus.TH_RETREAT * 100))
                 if (it.recovered) {
                     // 売りを促す赤字・太字はやめ、通常色の説明文にする
@@ -238,9 +240,9 @@ private fun PositionTracker(
             Text("買い増しトリガー", fontWeight = FontWeight.SemiBold)
             // v2.3.22：3段の買いの進み具合（UiKit 21。①出動＋②③の済んだ数）。下の②③の行はそのまま残す
             StepProgress(done = pos.filledCount, total = 3, label = "投入")
-            TriggerRow("② -5%（日経 %,.0f円）".format(pos.trigger2),
+            TriggerRow("② -5%%\n（日経 %,.0f円）".format(pos.trigger2),
                 pos.fill2Done, status?.indexLast?.let { it <= pos.trigger2 } == true, onFill2)
-            TriggerRow("③ -10%（日経 %,.0f円）".format(pos.trigger3),
+            TriggerRow("③ -10%%\n（日経 %,.0f円）".format(pos.trigger3),
                 pos.fill3Done, status?.indexLast?.let { it <= pos.trigger3 } == true, onFill3)
             Text("60営業日以内に来なければ残りを投入して完了扱いに",
                 style = MaterialTheme.typography.bodySmall,
@@ -285,9 +287,11 @@ private fun TriggerRow(label: String, done: Boolean, reached: Boolean, onDone: (
 @Composable
 private fun InfoLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+        // 値にも幅の配分を付ける（付けないと長い値が先に幅を取り、項目名が1〜2文字ずつ縦に割れる）
+        Text(label, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Text(value, Modifier.weight(1.2f), style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -256,7 +257,7 @@ private fun HistoryCard(e: NotifLog.Entry) {
             }
             Text(e.title, fontWeight = FontWeight.SemiBold,
                  style = MaterialTheme.typography.bodyMedium)
-            Text(e.text, style = MaterialTheme.typography.bodySmall,
+            Text(e.text, style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

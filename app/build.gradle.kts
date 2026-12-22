@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,7 +17,7 @@ android {
         applicationId = "com.example.panicpilot"
         minSdk = 31
         targetSdk = 36
-        versionCode = 43
+        versionCode = 44
         // 2026-12-13 v2.3.26: 見出しに歯車と設定画面を足し、市場・日本株・米国株・金のタブの並び順を入れ替えられるようにした（共通部品 TabOrder・APP_RULES.md A9）
         // 2026-12-13 v2.3.27: どの段のタブも長押しして、そのまま左右に動かせば並べ替えられるようにした（TabOrderLongPress・各タブに位置を知らせる slot）
         // 2026-12-10 v2.3.25: 画面の取得失敗の文も日本語の決まった文に（例外の原文はログだけ・APP_RULES H1・横断点検 B12）
@@ -33,7 +35,8 @@ android {
         // 2026-10-25 v2.3.17: 損益・増減の色を＋赤・−青に（APP_RULES.md B3）
         // 2026-11-01 v2.3.19: 見出しの左にアプリアイコン、見出しの後ろに Gemini で描いた絵（案3-3・UiKit の HeaderBackdrop／HeaderAppIcon）
         // 2026-11-15 v2.3.20: 取得失敗の通知の理由を日本語に（英語の原文はログと端末内の記録へ）
-        versionName = "2.3.27" // 2026-11-29 v2.3.22: UiKit 8章（下落率・5日リターン・1306の価格を光らせる／推移グラフをなぞって読む／3段の買いと1306の段を StepProgress で）／2026-11-29: タブの中身を下に引いて更新（PullToRefreshBox）／2026-11-15: 取得失敗の通知の理由を日本語に／2026-10-24: 見出しと中身の境目に1本の線（v2.3.15: 損益・騰落率の色を手直し前に戻した／v2.3.14: 見た目を表示の決まり UiKit に）
+        // 2026-12-22 v2.3.28: 出動を記録すると出動タブが落ちるのを修正（文の中の「%」の書き方）・文字が大きいときの縦割れと欠けを直した（PC の画面試験で発見）
+        versionName = "2.3.28" // 2026-11-29 v2.3.22: UiKit 8章（下落率・5日リターン・1306の価格を光らせる／推移グラフをなぞって読む／3段の買いと1306の段を StepProgress で）／2026-11-29: タブの中身を下に引いて更新（PullToRefreshBox）／2026-11-15: 取得失敗の通知の理由を日本語に／2026-10-24: 見出しと中身の境目に1本の線（v2.3.15: 損益・騰落率の色を手直し前に戻した／v2.3.14: 見た目を表示の決まり UiKit に）
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -74,4 +77,31 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// ---- PC の画面試験の土台（AndroidStudioProjects の pc_screen_setup.py が入れた。スマホに入る物は変わらない） ----
+android {
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // この PC は空きメモリが少ないので上限を決める。固まったときは10分で打ち切る
+                it.maxHeapSize = "1024m"
+                it.maxParallelForks = 1
+                // スマホと同じ字体で描く（字体は phone_font.py が作る）
+                val phoneFonts = File(System.getProperty("user.home"), ".pc-screen-fonts")
+                if (File(phoneFonts, "fonts").isDirectory) it.classpath = files(phoneFonts) + it.classpath
+                it.timeout.set(Duration.ofMinutes(10))
+                // 試験で本当に動いた部品の記録。変えた画面が試験に入っているかを quiet_install.py が見る
+                it.jvmArgs("-Xlog:class+load=info:file=build/pc-classes.log")
+            }
+        }
+    }
+}
+
+dependencies {
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
 }

@@ -1,5 +1,6 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -163,9 +164,9 @@ private fun EpisodeCard(ep: UsCrashEpisode, initiallyOpen: Boolean) {
 @Composable
 private fun ReturnHeader() {
     Row(Modifier.fillMaxWidth()) {
-        Text("", Modifier.weight(1.2f))
+        Text("", Modifier.weight(1.3f))
         listOf("3ヶ月", "12ヶ月", "最大含み損").forEach {
-            Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+            Text(it, Modifier.weight(if (it == "最大含み損") 1.2f else 0.95f), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -176,12 +177,12 @@ private fun ReturnRow(label: String, r3m: Double?, r12m: Double?, dd: Double?,
                       bold: Boolean = false) {
     val w = if (bold) FontWeight.Bold else FontWeight.Normal
     Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1.2f), style = MaterialTheme.typography.bodySmall,
+        Text(label, Modifier.weight(1.3f), style = MaterialTheme.typography.bodySmall,
             fontWeight = w)
-        Pct(r3m, Modifier.weight(1f), w)
-        Pct(r12m, Modifier.weight(1f), w)
+        Pct(r3m, Modifier.weight(0.95f), w)
+        Pct(r12m, Modifier.weight(0.95f), w)
         // 最大含み損は常にマイナス側なので色分けせずグレー
-        Text(dd?.let { "%.0f%%".format(it) } ?: "—", Modifier.weight(1f),
+        Text(dd?.let { "%.0f%%".format(it) } ?: "—", Modifier.weight(1.2f),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = w)
     }
@@ -202,8 +203,10 @@ private fun Pct(v: Double?, modifier: Modifier, weight: FontWeight) {
 @Composable
 private fun UsHistLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+        // 項目名は短いので必要な幅だけ取り、長い値の側を残りの幅で折り返す
+        Text(label, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
     }
 }

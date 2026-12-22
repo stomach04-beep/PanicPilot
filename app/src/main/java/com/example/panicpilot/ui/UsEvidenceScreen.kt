@@ -1,5 +1,7 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -120,17 +122,17 @@ fun UsEvidenceScreen() {
 @Composable
 private fun UsSummaryLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+        Text(label, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold)
+        Text(value, Modifier.weight(1.3f, fill = false), style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
     }
 }
 
 @Composable
 private fun UsRule(title: String, detail: String) {
     Column {
-        Text("• $title", style = MaterialTheme.typography.bodyMedium,
+        Text("• $title", style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
             fontWeight = FontWeight.Medium)
         Text(detail, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

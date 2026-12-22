@@ -1,5 +1,6 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -117,7 +118,7 @@ fun GoldAllocScreen(
                 AllocLine("配分", "リスク資産の5〜10%")
                 AllocLine("10%にした場合", "最大DD -63.3%→-59.0%")
                 AllocLine("そのときのCAGR", "-0.30pt")
-                AllocLine("リバランス", "バンド±25%（26年で13〜23回）")
+                AllocLine("リバランス", "バンド±25%\n（26年で13〜23回）")
                 AllocLine("年1回なら", "26回・四半期なら104回の取引")
                 AllocLine("積立期の戻し方", "売らずに新規資金で")
                 Text(
@@ -141,9 +142,9 @@ private fun AllocLine(label: String, value: String, strong: Boolean = false) {
         Text(label, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f).padding(end = 8.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium,
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
             fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.3f))
+            modifier = Modifier.weight(1.45f))
     }
 }

@@ -1,5 +1,6 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,7 +83,7 @@ fun GoldEvidenceScreen() {
                 Text(
                     "金のスポット買いルールを24本総当たりで検証しましたが、" +
                     "採用に値するものは1本もありませんでした。",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading)
                 )
                 EvLine("52週高値-10%/-15%割れ", "上乗せがマイナス（買わないほうがマシ）")
                 EvLine("52週高値-20%以上の下落", "独立エピソードが1〜2回しかなく判断不能")
@@ -137,7 +138,7 @@ private fun EvLine(label: String, value: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f).padding(end = 8.dp))
         }
-        Text(value, style = MaterialTheme.typography.bodySmall,
+        Text(value, style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(if (label.isEmpty()) 2.3f else 1.3f))

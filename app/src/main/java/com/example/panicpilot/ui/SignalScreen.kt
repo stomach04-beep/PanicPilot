@@ -1,5 +1,6 @@
 package com.example.panicpilot.ui
 
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.panicpilot.data.MarketStatus
@@ -194,21 +196,24 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
             }
 
             // v2.3.22：1306の価格は更新で表示が変わったら行を一瞬光らせる（UiKit 18。色は前の値→今の値の向き）
-            val tpxShown = "${Fmt.withUnit(tpx.close, 1, "円")}（52週高値から${Fmt.pct(tpx.dd52w * 100, 1)}）"
+            val tpxShown = "${Fmt.withUnit(tpx.close, 1, "円")}\n（52週高値から${Fmt.pct(tpx.dd52w * 100, 1)}）"
             val tpxFlash = rememberFlashColor(tpx.close)
             InfoRow("1306 現在値", tpxShown,
-                Modifier.flashOnChange(key = tpxShown, color = tpxFlash))
+                Modifier.flashOnChange(key = tpxShown, color = tpxFlash), labelWidth = 104.dp)
             if (tpx.clockRunning) {
-                InfoRow("時計", "${tpx.clockStartDate}開始 / ${tpx.elapsedBiz}営業日経過" +
-                    (if (tpx.timedOut) "（60日超過）" else "（60日で残投入）"))
+                InfoRow("時計", "${tpx.clockStartDate}開始\n${tpx.elapsedBiz}営業日経過\n" +
+                    (if (tpx.timedOut) "（60日超過）" else "（60日で残投入）"), labelWidth = 72.dp)
             } else {
                 InfoRow("時計スタート（-10%）", "${Fmt.withUnit(tpx.lineClock, 1, "円")}（まだ買わない）")
             }
             // 3段のライン。時計進行中は到達済みかどうかを✅で示す
-            fun rungLabel(hit: Boolean) = if (tpx.clockRunning && hit) " ✅到達（1/3投入）" else ""
-            InfoRow("1段目 -15%", Fmt.withUnit(tpx.lineRung1, 1, "円") + rungLabel(tpx.rung1Hit))
-            InfoRow("2段目 -20%", Fmt.withUnit(tpx.lineRung2, 1, "円") + rungLabel(tpx.rung2Hit))
-            InfoRow("3段目 -25%", Fmt.withUnit(tpx.lineRung3, 1, "円") + rungLabel(tpx.rung3Hit))
+            fun rungLabel(hit: Boolean) = if (tpx.clockRunning && hit) "\n✅到達（1/3投入）" else ""
+            InfoRow("1段目 -15%", Fmt.withUnit(tpx.lineRung1, 1, "円") + rungLabel(tpx.rung1Hit),
+                labelWidth = 104.dp)
+            InfoRow("2段目 -20%", Fmt.withUnit(tpx.lineRung2, 1, "円") + rungLabel(tpx.rung2Hit),
+                labelWidth = 104.dp)
+            InfoRow("3段目 -25%", Fmt.withUnit(tpx.lineRung3, 1, "円") + rungLabel(tpx.rung3Hit),
+                labelWidth = 104.dp)
             // v2.3.22：到達した段数を帯で（UiKit 21）。数えるのは上の到達の印が付いた段だけ（条件を rungLabel の1か所にそろえる）
             val rungsReached = listOf(tpx.rung1Hit, tpx.rung2Hit, tpx.rung3Hit)
                 .count { rungLabel(it).isNotEmpty() }
@@ -260,7 +265,8 @@ internal fun SignalBanner(label: String, look: BannerLook, advice: String) {
         Column(Modifier.padding(16.dp)) {
             Text(label, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = fg)
             Spacer(Modifier.height(6.dp))
-            Text(advice, style = MaterialTheme.typography.bodyMedium, color = adviceColor)
+            Text(advice, style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
+                color = adviceColor)
         }
     }
 }
@@ -315,7 +321,7 @@ internal fun SignalCard(
                 // 左：タイトルとしきい値（長くても値を押しつぶさないよう weight を付ける）
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold, maxLines = 2,
+                        fontWeight = FontWeight.SemiBold, maxLines = 3,
                         overflow = TextOverflow.Ellipsis)
                     Text(
                         if (stateLabel != null) "$stateLabel ・ $threshold" else threshold,
@@ -344,10 +350,11 @@ internal fun SignalCard(
  * 2026-10-23 表示の決まり UiKit: 以前はラベル側だけ weight(1f) で、値が長いとラベルが1文字ずつ縦に折れていた
  */
 @Composable
-internal fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
+internal fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, labelWidth: Dp = 136.dp) {
+    // labelWidth は項目名が短く値が長い行で狭める（値が数や日付の途中で折れないように）
     // v2.3.22：modifier は行を光らせる flashOnChange 用（既定は何もしない）
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, Modifier.width(136.dp), style = MaterialTheme.typography.bodyMedium,
+        Text(label, Modifier.width(labelWidth), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(value, Modifier.weight(1f, fill = false),

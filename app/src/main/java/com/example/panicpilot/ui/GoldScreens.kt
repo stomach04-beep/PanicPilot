@@ -39,11 +39,11 @@ private fun GoldLine(label: String, value: String, strong: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).padding(end = 8.dp))
+            modifier = Modifier.padding(end = 8.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.1f))
+            modifier = Modifier.weight(1f))
     }
 }
 

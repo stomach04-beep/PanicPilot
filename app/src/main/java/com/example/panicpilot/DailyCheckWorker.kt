@@ -192,6 +192,9 @@ class DailyCheckWorker(
             // 確信度（日経VI）で「満額か半分か」まで通知本文に入れる（検証33）
             val conf = if (status.viHigh) {
                 "日経VI${"%.1f".format(status.nikkeiVi)}＝確信度高。予算の満額で"
+            } else if (status.nikkeiVi.isNaN()) {
+                // v2.3.29: 日経VIが取れなかった回を「標準」と言い切らない（画面の表示「不明」に合わせる。金額の勧めは同じ）
+                "日経VIが取れず確信度は不明。予算の半分に抑えて"
             } else {
                 "確信度は標準。予算の半分に抑えて"
             }
@@ -365,6 +368,9 @@ class DailyCheckWorker(
             // 確信度（VIX）。検証46: VIX<30の点灯は2008年型の危険信号でもある＝半分に抑える
             val conf = if (us.vixHigh) {
                 "VIX${"%.1f".format(us.vix)}＝確信度高。予算の満額で"
+            } else if (us.vix.isNaN()) {
+                // v2.3.29: VIXが取れなかった回を「30未満」と言い切らない（金額の勧めは同じ）
+                "VIXが取れず確信度は不明。予算の半分に抑えて"
             } else {
                 "VIXが30未満＝確信度は標準。予算の半分に抑えて"
             }

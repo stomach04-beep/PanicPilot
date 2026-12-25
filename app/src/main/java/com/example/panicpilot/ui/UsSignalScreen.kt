@@ -73,7 +73,8 @@ fun UsSignalScreen(
             )
             status.deep -> Triple(
                 "🚨 出動（米国）", BannerLook.STRONG,
-                "点灯中。VIXで金額を決めて、SPXLを3分割でエントリー（出動タブで計画を作成）"
+                // v2.3.30: 米国の点灯は見送る決まり（D1123-01）に合わせ、買いの案内をやめた
+                "点灯中（参考の表示）。今の決まりでは米国の点灯ではSPXLを買わない"
             )
             else -> Triple(
                 "😴 待機（米国）", BannerLook.CALM,

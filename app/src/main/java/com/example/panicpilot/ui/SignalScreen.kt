@@ -142,7 +142,7 @@ fun SignalScreen(
             warn = status.viHigh,
             warnLabel = "確信度 高",
             note = "30以上が重なった点灯は買値が底に近く12M+70%（検証33）。" +
-                "出動の可否は変えず、出す金額を満額にするかの判断に使う"
+                "出動の可否も金額も変えない。目安の表示"
         )
 
         // ─── 1306はしご（TOPIX・検証48 E60）。日経レバ用の点灯とは別枠のシグナル ───
@@ -183,7 +183,7 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
             // 時計進行中は注意色、平常は補足色
             val (head, headColor) = when {
                 tpx == null -> "🪜 1306はしご（TOPIX）" to MaterialTheme.colorScheme.onSurfaceVariant
-                tpx.timedOut -> "🪜 1306はしご：⏰タイムアウト（残り全額投入）" to MaterialTheme.colorScheme.primary
+                tpx.timedOut -> "🪜 1306はしご：⏰タイムアウト（参考の表示）" to MaterialTheme.colorScheme.primary
                 tpx.clockRunning -> "🪜 1306はしご：時計進行中" to Sem.fg(Tone.CAUTION)
                 else -> "🪜 1306はしご：平常（-10%待ち）" to MaterialTheme.colorScheme.onSurfaceVariant
             }
@@ -208,7 +208,7 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
                 InfoRow("時計スタート（-10%）", "${Fmt.withUnit(tpx.lineClock, 1, "円")}（まだ買わない）")
             }
             // 3段のライン。時計進行中は到達済みかどうかを✅で示す
-            fun rungLabel(hit: Boolean) = if (tpx.clockRunning && hit) "\n✅到達（1/3投入）" else ""
+            fun rungLabel(hit: Boolean) = if (tpx.clockRunning && hit) "\n✅到達（参考）" else ""
             InfoRow("1段目 -15%", Fmt.withUnit(tpx.lineRung1, 1, "円") + rungLabel(tpx.rung1Hit),
                 labelWidth = 104.dp)
             InfoRow("2段目 -20%", Fmt.withUnit(tpx.lineRung2, 1, "円") + rungLabel(tpx.rung2Hit),
@@ -222,7 +222,8 @@ private fun TopixLadderCard(tpx: TopixLadderStatus?) {
             // 2026-10-23 表示の決まり UiKit: 検証の説明は「根拠を見る」に畳む（文言は不変）
             InfoToggle(title = "根拠を見る") {
                 NoteText(
-                    "検証48 E60: 各段で予算の1/3、60営業日で未投入分を全額投入。買った玉は売らずに恒久保有" +
+                    "今の決まりでは1306のはしごの買いはやめている（参考の表示）。" +
+                        "元の設計は検証48 E60: 各段で予算の1/3、60営業日で未投入分を全額投入。買った玉は売らずに恒久保有" +
                         "（検証50: 12Mで売って回すと年率6% vs 恒久+撤退線9.4%。出口は日経-35%撤退線のみ）。" +
                         "日経レバの点灯とは別枠（検証49: 両者は補完）"
                 )

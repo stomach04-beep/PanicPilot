@@ -203,9 +203,15 @@ class DailyCheckWorker(
             } else {
                 "日経VI${"%.1f".format(status.nikkeiVi)}（確信度 標準）"
             }
-            // 記録が無くて判定できない回（null）は、取り逃がさない側＝新しい1回として知らせる
-            val isNew = LightingCount.isNewLighting(status.history) != false
-            if (isNew) {
+            // 記録が無くて判定できない回（null）は、どちらとも言い切らない（最後の枠を誤って使わせないため）
+            val isNew = LightingCount.isNewLighting(status.history)
+            if (isNew == null) {
+                NotificationHelper.notify(
+                    ctx, 1, "🚨 出動シグナル点灯（数え方は未判定）",
+                    "$reasons。$conf。新しい1回か前の点灯の続きかを判定できなかった。" +
+                        "推移タブで、前の点灯のあと52週高値比が-10%より上に戻ったかを確かめてから決める"
+                )
+            } else if (isNew) {
                 NotificationHelper.notify(
                     ctx, 1, "🚨 出動シグナル点灯（新しい1回）",
                     "$reasons。$conf＝目安の表示で、金額は変えない。" +
@@ -215,7 +221,7 @@ class DailyCheckWorker(
                 NotificationHelper.notify(
                     ctx, 1, "🔁 出動シグナル点灯（前の点灯の続き）",
                     "$reasons。前の点灯のあと、52週高値比が-10%より上に戻っていないので、" +
-                        "新しい1回には数えない。買い足さない。定期の買いは予定どおり"
+                        "新しい1回には数えない（新しい枠は使わない）。前の点灯の残りの回と定期の買いは予定どおり"
                 )
             }
         }
@@ -397,7 +403,7 @@ class DailyCheckWorker(
             }
             NotificationHelper.notify(
                 ctx, NOTIF_ID_US_LIT, "ℹ️ 米国：点灯（参考・今の決まりでは買わない）",
-                "$reasons。$conf。米国の点灯ではSPXLを買わないと決めている。米国の指数は定期の積立のまま"
+                "$reasons。$conf。米国の点灯ではSPXLを買わないと決めている"
             )
         }
 

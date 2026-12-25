@@ -149,7 +149,7 @@ fun UsSignalScreen(
 }
 
 /**
- * 米国・出動タブ: SPXLの出動計画とポジション追跡（日本版 PlanScreen と同じ構成）。
+ * 米国・買い計画タブ: SPXLの出動計画とポジション追跡（日本版 PlanScreen と同じ構成）。
  * v2.0でシグナルタブから分離した
  */
 @Composable

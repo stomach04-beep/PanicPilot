@@ -216,7 +216,7 @@ private fun SummaryPage(episodes: List<CrashEpisode>) {
                 StatRow("一括の含み損（最悪）", plainPct(ddA.minOrNull()), pnlColor(ddA.minOrNull()))
                 StatRow("3分割の含み損（最悪）", plainPct(ddG.minOrNull()), pnlColor(ddG.minOrNull()))
                 Text(
-                    "3分割（出動タブの既定プラン）は、深く下げた局面で買い増しが入るぶん" +
+                    "3分割（「買い計画」タブの既定プラン）は、深く下げた局面で買い増しが入るぶん" +
                     "含み損が浅くなります。浅い押し目で終わると1/3しか買えないので" +
                     "中央値は一括に劣ります。",
                     style = MaterialTheme.typography.bodySmall,
@@ -352,10 +352,10 @@ private fun EpisodePage(e: CrashEpisode, status: MarketStatus?) {
             }
         }
 
-        // ── 出動タブの3分割プランと出口ルール ──
+        // ── 買い計画タブの3分割プランと出口ルール ──
         Card(shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("3分割で買った場合（出動タブの既定）", fontWeight = FontWeight.SemiBold)
+                Text("3分割で買った場合（「買い計画」タブの既定）", fontWeight = FontWeight.SemiBold)
                 RetRow("12ヶ月後", e.g12m)
                 RetRow("いちばん深い含み損", e.maxDdG)
                 Spacer(Modifier.height(4.dp))

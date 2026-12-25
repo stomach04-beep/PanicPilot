@@ -69,6 +69,7 @@ import com.example.panicpilot.ui.kit.HeaderAppIcon
 import com.example.panicpilot.ui.kit.HeaderBackdrop
 import com.example.panicpilot.ui.kit.HeaderDivider
 import com.example.panicpilot.ui.kit.ScreenHeader
+import com.example.panicpilot.ui.kit.KeepOrderOfRenamedTabs
 import com.example.panicpilot.ui.kit.rememberTabOrder
 import com.example.panicpilot.ui.kit.TabOrderLongPress
 import androidx.compose.ui.res.painterResource
@@ -123,9 +124,9 @@ private fun screenFailReason(where: String, t: Throwable): String {
 /** 1段目：市場（0=日本 1=米国 2=金） */
 val MARKET_TABS = listOf("🇯🇵 日本", "🇺🇸 米国", "🥇 金")
 /** 2段目：日本株の機能タブ */
-val JP_TABS = listOf("シグナル", "推移", "出動", "根拠", "過去局面", "履歴")
+val JP_TABS = listOf("シグナル", "推移", "買い計画", "根拠", "過去局面", "履歴")
 /** 2段目：米国株の機能タブ */
-val US_TABS = listOf("シグナル", "推移", "出動", "根拠", "過去局面", "履歴")
+val US_TABS = listOf("シグナル", "推移", "買い計画", "根拠", "過去局面", "履歴")
 /** 2段目：金の機能タブ */
 val GOLD_TABS = listOf("計画", "配分", "根拠")
 
@@ -144,7 +145,11 @@ private fun AppRoot() {
     // xxOrder は「表示の位置 → 元の番号」。market・xxTab は元の番号のまま持ち、中身の when は元の番号で振り分ける。
     // 開いた直後はそれぞれの列の左端のタブ
     val marketOrder = rememberTabOrder("market", MARKET_TABS)
+    // 改名したタブの位置を、利用者が並べ替えた順のまま引き継ぐ（2026-12-25）
+    KeepOrderOfRenamedTabs("jp", mapOf("出動" to "買い計画"))
     val jpOrder = rememberTabOrder("jp", JP_TABS)
+    // 改名したタブの位置を、利用者が並べ替えた順のまま引き継ぐ（2026-12-25）
+    KeepOrderOfRenamedTabs("us", mapOf("出動" to "買い計画"))
     val usOrder = rememberTabOrder("us", US_TABS)
     val goldOrder = rememberTabOrder("gold", GOLD_TABS)
     var market by remember { mutableIntStateOf(marketOrder.first()) }   // 0=日本 1=米国 2=金

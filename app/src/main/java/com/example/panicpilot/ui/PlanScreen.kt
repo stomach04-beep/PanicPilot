@@ -93,9 +93,9 @@ private fun PlanBuilder(
 ) {
     var budgetMan by rememberSaveable { mutableStateOf("100") }   // 万円
     val budgetYen = (budgetMan.toLongOrNull() ?: 0L) * 10000L
-    // 確信度（日経VI）で実際に出す金額を調整する。出動の可否は変えない（検証33・標本が小さいため）
-    val ratio = status?.confidenceRatio ?: 1.0
-    val deployYen = (budgetYen * ratio).toLong()
+    // v2.3.30（2026-12-25 利用者決定）: 金額は確信度で変えない（1回分の額は固定）。確信度は目安の表示だけ。
+    // 旧: 確信度が標準のときは予算の半分にしていた（検証33）
+    val deployYen = budgetYen
     val tranche = deployYen / 3
 
     Text("出動計画をつくる", style = MaterialTheme.typography.titleLarge,
@@ -125,16 +125,16 @@ private fun PlanBuilder(
                 Text(
                     if (s.viHigh)
                         "恐怖が極まっている局面。過去はこの条件が重なると買値が底に近く" +
-                        "（底より+9.9%）、12ヶ月成績も+44%→+70%だった。予算の満額を出す"
+                        "（底より+9.9%）、12ヶ月成績も+44%→+70%だった。目安の表示で、金額は変えない"
                     else
-                        "まだ恐怖が浅い局面。予算の半分に抑える。" +
-                        "日経VIが${MarketStatus.TH_VI.toInt()}を超えたら満額に切り替わる",
+                        "まだ恐怖が浅い局面。目安の表示で、金額は変えない。" +
+                        "日経VIが${MarketStatus.TH_VI.toInt()}以上なら確信度 高",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     "※出動するかどうかは変えません（VIの検証は2016年以降のn=8と標本が小さいため、" +
-                    "金額の厚みだけに使う・検証33）",
+                    "目安の表示だけに使う・検証33）",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -145,13 +145,12 @@ private fun PlanBuilder(
     Card(shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("3分割エントリー計画（検証19: 価格分割）", fontWeight = FontWeight.SemiBold)
-            if (ratio < 1.0) {
-                Text(
-                    "確信度が標準のため、予算${yen(budgetYen)}のうち${yen(deployYen)}を出します",
-                    style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+            // v2.3.30: 2・3本目は値段でなく決めた日付で買う決まり。下の②③の水準は参考として残す
+            Text(
+                "今の決まり：②③は値段を待たず、決めた日付に買う（下の水準は参考）",
+                style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             val t = status?.indexLast
             StepRow("① いま（点灯の翌営業日）", yen(tranche),
                 t?.let { "日経 %,.0f円".format(it) } ?: "")
@@ -160,7 +159,7 @@ private fun PlanBuilder(
             StepRow("③ 日経が基準-10%まで下落", yen(tranche),
                 t?.let { "日経 %,.0f円 以下".format(it * Position.FILL3_RATIO) } ?: "")
             Text(
-                "※②③が60営業日以内に来なければ、その時点で残りを投入\n" +
+                "※②③は値段が来なくても、決めた日付に買う\n" +
                 // v2.3.5: 旧「-3%回復で全売却（検証17）」は検証50・57で覆った。出口は撤退線のみ
                 "※出口: 買ったら売らない。52週高値-3%への回復は売却の合図ではなく" +
                 "撤退ロックの解除条件（検証50・57）\n" +

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.example.panicpilot.data.LightingCount
 import com.example.panicpilot.data.LitLevel
 import com.example.panicpilot.data.MarketFetcher
 import com.example.panicpilot.data.MarketFetcherUs
@@ -112,7 +113,8 @@ class DailyCheckWorker(
             val holdNote = if (pos != null) {
                 "保有中の分は消灯では売らない。買ったら売らず、出口は撤退線（52週高値-35%）のみ（検証50・57）"
             } else {
-                "次の点灯まで待機。追いかけて買わない"
+                // v2.3.30: 旧「次の点灯まで待機」は検証69（点灯は待つ理由ではない）と逆だった
+                "定期の買いは予定どおり（点灯は待つ理由ではなく、上乗せの合図）"
             }
             when {
                 // 深い点灯 → 浅い点灯（騰落レシオ70〜80）。まだ注意レベルは続いている
@@ -189,19 +191,39 @@ class DailyCheckWorker(
             )
         }
         episode(notified, "deep", status.deep && !lockedOut, today) {
-            // 確信度（日経VI）で「満額か半分か」まで通知本文に入れる（検証33）
+            // v2.3.30（2026-12-25 利用者決定）: 今の決まりに合わせて文を直した。判定は変えていない。
+            //  ・金額は確信度で変えない（1回分の額は固定＝D1024-01）。確信度は目安の表示だけ
+            //  ・2・3本目は値段でなく決めた日付で買う（D1109-03）
+            //  ・線の際で1日だけ消えて点き直した点灯は「前の点灯の続き」で、新しい1回に数えない（D1225-01）
             val conf = if (status.viHigh) {
-                "日経VI${"%.1f".format(status.nikkeiVi)}＝確信度高。予算の満額で"
+                "日経VI${"%.1f".format(status.nikkeiVi)}（確信度 高）"
             } else if (status.nikkeiVi.isNaN()) {
-                // v2.3.29: 日経VIが取れなかった回を「標準」と言い切らない（画面の表示「不明」に合わせる。金額の勧めは同じ）
-                "日経VIが取れず確信度は不明。予算の半分に抑えて"
+                // v2.3.29: 日経VIが取れなかった回を「標準」と言い切らない（画面の表示「不明」に合わせる）
+                "日経VIは取れず（確信度 不明）"
             } else {
-                "確信度は標準。予算の半分に抑えて"
+                "日経VI${"%.1f".format(status.nikkeiVi)}（確信度 標準）"
             }
-            NotificationHelper.notify(
-                ctx, 1, "🚨 出動シグナル点灯",
-                "$reasons。$conf、翌営業日に1/3を1回目のエントリー（詳細はアプリで）"
-            )
+            // 記録が無くて判定できない回（null）は、どちらとも言い切らない（最後の枠を誤って使わせないため）
+            val isNew = LightingCount.isNewLighting(status.history)
+            if (isNew == null) {
+                NotificationHelper.notify(
+                    ctx, 1, "🚨 出動シグナル点灯（数え方は未判定）",
+                    "$reasons。$conf。新しい1回か前の点灯の続きかを判定できなかった。" +
+                        "推移タブで、前の点灯のあと52週高値比が-10%より上に戻ったかを確かめてから決める"
+                )
+            } else if (isNew) {
+                NotificationHelper.notify(
+                    ctx, 1, "🚨 出動シグナル点灯（新しい1回）",
+                    "$reasons。$conf＝目安の表示で、金額は変えない。" +
+                        "1回分の額を3回に分け、1本目は翌営業日、2・3本目は決めた日付に買う（値段では待たない）"
+                )
+            } else {
+                NotificationHelper.notify(
+                    ctx, 1, "🔁 出動シグナル点灯（前の点灯の続き）",
+                    "$reasons。前の点灯のあと、52週高値比が-10%より上に戻っていないので、" +
+                        "新しい1回には数えない（新しい枠は使わない）。前の点灯の残りの回と定期の買いは予定どおり"
+                )
+            }
         }
         episode(notified, "shallow", !status.deep && status.sigShallow, today) {
             NotificationHelper.notify(
@@ -217,14 +239,17 @@ class DailyCheckWorker(
             !lockedOut && pos != null && !pos.fill2Done && status.indexLast <= pos.trigger2, today) {
             NotificationHelper.notify(
                 ctx, 3, "📉 2回目の買い増し水準に到達",
-                "日経平均 ${fmt(status.indexLast)}円 ≤ 基準-5%（${fmt(pos!!.trigger2)}円）。予算の1/3を追加投入"
+                // v2.3.30: 今の決まりは「2・3本目は決めた日付で買う」（D1109-03）。値段の到達は参考として知らせる
+                "日経平均 ${fmt(status.indexLast)}円 ≤ 基準-5%（${fmt(pos!!.trigger2)}円）。" +
+                    "参考の表示：2本目は値段でなく決めた日付に買う"
             )
         }
         episode(notified, "fill3",
             !lockedOut && pos != null && !pos.fill3Done && status.indexLast <= pos.trigger3, today) {
             NotificationHelper.notify(
                 ctx, 4, "📉 3回目の買い増し水準に到達",
-                "日経平均 ${fmt(status.indexLast)}円 ≤ 基準-10%（${fmt(pos!!.trigger3)}円）。残りの予算を投入"
+                "日経平均 ${fmt(status.indexLast)}円 ≤ 基準-10%（${fmt(pos!!.trigger3)}円）。" +
+                    "参考の表示：3本目は値段でなく決めた日付に買う"
             )
         }
         // 高値圏回復: 52週高値-3%以内まで回復したことを知らせる。
@@ -313,7 +338,8 @@ class DailyCheckWorker(
             val holdNote = if (pos != null) {
                 "保有中の分は消灯では売らない。出口は52週高値-3%回復のまま"
             } else {
-                "次の点灯まで待機。追いかけて買わない"
+                // v2.3.30: 米国の点灯は買わないと決めている（D1123-01）
+                "米国は参考の表示。今の決まりでは点灯でも買わない"
             }
             fireOnce(
                 "us_off_deep", NOTIF_ID_US_LIGHTS_OFF, "🔵 米国：出動シグナル消灯",
@@ -365,18 +391,19 @@ class DailyCheckWorker(
             )
         }
         episode(notified, "us_deep", us.deep && usRetreatedAt == null, today) {
-            // 確信度（VIX）。検証46: VIX<30の点灯は2008年型の危険信号でもある＝半分に抑える
+            // v2.3.30（2026-12-25）: 米国の点灯は見送ると決めている（D1123-01。米国版は日本と同じ検証をしておらず、
+            // 合図はレバを正当化しない＝検証69・385）。買いの指示をやめ、参考の表示にした。判定は変えていない
             val conf = if (us.vixHigh) {
-                "VIX${"%.1f".format(us.vix)}＝確信度高。予算の満額で"
+                "VIX${"%.1f".format(us.vix)}（確信度 高）"
             } else if (us.vix.isNaN()) {
-                // v2.3.29: VIXが取れなかった回を「30未満」と言い切らない（金額の勧めは同じ）
-                "VIXが取れず確信度は不明。予算の半分に抑えて"
+                // v2.3.29: VIXが取れなかった回を「30未満」と言い切らない
+                "VIXは取れず（確信度 不明）"
             } else {
-                "VIXが30未満＝確信度は標準。予算の半分に抑えて"
+                "VIX${"%.1f".format(us.vix)}（確信度 標準）"
             }
             NotificationHelper.notify(
-                ctx, NOTIF_ID_US_LIT, "🚨 米国：出動シグナル点灯（S&P500）",
-                "$reasons。$conf、SPXLを3分割で（詳細はアプリの米国タブで）"
+                ctx, NOTIF_ID_US_LIT, "ℹ️ 米国：点灯（参考・今の決まりでは買わない）",
+                "$reasons。$conf。米国の点灯ではSPXLを買わないと決めている"
             )
         }
 
@@ -385,14 +412,15 @@ class DailyCheckWorker(
             usRetreatedAt == null && pos != null && !pos.fill2Done && us.indexLast <= pos.trigger2, today) {
             NotificationHelper.notify(
                 ctx, NOTIF_ID_US_FILL2, "📉 米国：2回目の買い増し水準に到達",
-                "S&P500 ${fmt(us.indexLast)} ≤ 基準-5%（${fmt(pos!!.trigger2)}）。予算の1/3を追加投入"
+                // v2.3.30: 米国の点灯では買わない決まり（D1123-01）に合わせ、買い増しの指示をやめた
+                "S&P500 ${fmt(us.indexLast)} ≤ 基準-5%（${fmt(pos!!.trigger2)}）。参考の表示：今の決まりでは買い増さない"
             )
         }
         episode(notified, "us_fill3",
             usRetreatedAt == null && pos != null && !pos.fill3Done && us.indexLast <= pos.trigger3, today) {
             NotificationHelper.notify(
                 ctx, NOTIF_ID_US_FILL3, "📉 米国：3回目の買い増し水準に到達",
-                "S&P500 ${fmt(us.indexLast)} ≤ 基準-10%（${fmt(pos!!.trigger3)}）。残りの予算を投入"
+                "S&P500 ${fmt(us.indexLast)} ≤ 基準-10%（${fmt(pos!!.trigger3)}）。参考の表示：今の決まりでは買い増さない"
             )
         }
         episode(notified, "us_exit", pos != null && us.recovered, today) {
@@ -466,34 +494,37 @@ class DailyCheckWorker(
                 "clock:$start", NOTIF_ID_TPX_CLOCK,
                 "🪜 1306はしご：時計スタート（52週高値-10%割れ）",
                 "1306が${fmt(tpx.close)}円（52週高値から${fmtPct(tpx.dd52w)}）。" +
-                    "まだ買いません。ここから60営業日の時計が進みます。買いは $lines。" +
-                    "各段で予算の1/3ずつ（検証48 E60）"
+                    "参考の表示：今の決まりでは1306のはしごの買いはやめている。" +
+                    "ここから60営業日の時計が進みます。段の目安は $lines"
             )
+            // v2.3.30（2026-12-25）: 1306 のはしごは、値段の段の買い（D1121-18）も日付の買い（D1206-02）もやめている。
+            // 段の到達と満了の通知は残すが、買いの指示をやめて参考の表示にした（判定と鳴る条件は変えていない）
+            val tpxRef = "参考の表示：今の決まりでは1306のはしごの買いはやめている"
             // ─── 段の到達（深い順にチェックし、同日に複数段抜けたら全部知らせる） ───
             if (tpx.rung1Hit) fireOnce(
                 "rung1:$start", NOTIF_ID_TPX_RUNG1,
                 "🪜 1306はしご：1段目に到達（-15%）",
-                "1306が1段目${fmt(tpx.lineRung1)}円に到達。予算の1/3を投入。" +
-                    "現在${fmt(tpx.close)}円（${fmtPct(tpx.dd52w)}）。買った玉は売らずに恒久保有（検証50）"
+                "1306が1段目${fmt(tpx.lineRung1)}円に到達。$tpxRef。" +
+                    "現在${fmt(tpx.close)}円（${fmtPct(tpx.dd52w)}）"
             )
             if (tpx.rung2Hit) fireOnce(
                 "rung2:$start", NOTIF_ID_TPX_RUNG2,
                 "🪜 1306はしご：2段目に到達（-20%）",
-                "1306が2段目${fmt(tpx.lineRung2)}円に到達。予算の1/3を追加投入。" +
+                "1306が2段目${fmt(tpx.lineRung2)}円に到達。$tpxRef。" +
                     "現在${fmt(tpx.close)}円（${fmtPct(tpx.dd52w)}）"
             )
             if (tpx.rung3Hit) fireOnce(
                 "rung3:$start", NOTIF_ID_TPX_RUNG3,
                 "🪜 1306はしご：3段目に到達（-25%）",
-                "1306が3段目${fmt(tpx.lineRung3)}円に到達。残りの予算を投入。" +
+                "1306が3段目${fmt(tpx.lineRung3)}円に到達。$tpxRef。" +
                     "現在${fmt(tpx.close)}円（${fmtPct(tpx.dd52w)}）"
             )
             // ─── 60営業日タイムアウト（未投入分の全額投入） ───
             if (tpx.timedOut) fireOnce(
                 "timeout:$start", NOTIF_ID_TPX_TIMEOUT,
                 "⏰ 1306はしご：60営業日経過（タイムアウト）",
-                "時計スタート（$start）から60営業日。未投入分があれば全額投入します（検証48 E60: " +
-                    "「安値が来たら拾う＋来なければ諦めて入れる」の両取り）。現在${fmt(tpx.close)}円"
+                "時計スタート（$start）から60営業日。$tpxRef（残りを入れる指示ではない）。" +
+                    "現在${fmt(tpx.close)}円"
             )
         } else if (prevClockStart != null) {
             // ─── エピソード終了（52週高値-3%以内へ回復） ───

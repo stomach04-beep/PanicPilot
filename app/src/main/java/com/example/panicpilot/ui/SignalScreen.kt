@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.panicpilot.data.LightingCount
 import com.example.panicpilot.data.MarketStatus
 import com.example.panicpilot.data.TopixLadderStatus
 import com.example.panicpilot.ui.kit.Fmt
@@ -74,7 +75,11 @@ fun SignalScreen(
                 "🚨 出動", BannerLook.STRONG,
                 // v2.3.12: 「翌々日」は初期BT（v1.1）の名残。検証25以降と過去局面タブは「点灯の翌営業日に買い」
                 // v2.3.30: 2・3本目は値段でなく決めた日付で買う決まり（D1109-03）に合わせた
-                "深い点灯。1回分の額を3回に分け、1本目は翌営業日、2・3本目は決めた日付に買う"
+                // 線の際で消えて点き直しただけの点灯は「続き」で、新しい1回に数えない（D1225-01。通知と同じ関数で見る）
+                if (LightingCount.isNewLighting(status.history) == false)
+                    "深い点灯（前の点灯の続き）。新しい1回には数えない。残りの回と定期の買いは予定どおり"
+                else
+                    "深い点灯。1回分の額を3回に分け、1本目は翌営業日、2・3本目は決めた日付に買う"
             )
             status.sigShallow -> Triple(
                 "⏳ 二番底待ち", BannerLook.WEAK,

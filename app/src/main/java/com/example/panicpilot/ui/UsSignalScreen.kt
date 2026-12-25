@@ -73,7 +73,7 @@ fun UsSignalScreen(
             )
             status.deep -> Triple(
                 "🚨 出動（米国）", BannerLook.STRONG,
-                "点灯中。VIXで金額を決めて、SPXLを3分割でエントリー（出動タブで計画を作成）"
+                "点灯中。VIXで金額を決めて、SPXLを3分割でエントリー（「買い計画」タブで計画を作成）"
             )
             else -> Triple(
                 "😴 待機（米国）", BannerLook.CALM,
@@ -148,7 +148,7 @@ fun UsSignalScreen(
 }
 
 /**
- * 米国・出動タブ: SPXLの出動計画とポジション追跡（日本版 PlanScreen と同じ構成）。
+ * 米国・買い計画タブ: SPXLの出動計画とポジション追跡（日本版 PlanScreen と同じ構成）。
  * v2.0でシグナルタブから分離した
  */
 @Composable

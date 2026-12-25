@@ -73,7 +73,8 @@ fun UsSignalScreen(
             )
             status.deep -> Triple(
                 "🚨 出動（米国）", BannerLook.STRONG,
-                "点灯中。VIXで金額を決めて、SPXLを3分割でエントリー（「買い計画」タブで計画を作成）"
+                // v2.3.30: 米国の点灯は見送る決まり（D1123-01）に合わせ、買いの案内をやめた
+                "点灯中（参考の表示）。今の決まりでは米国の点灯ではSPXLを買わない"
             )
             else -> Triple(
                 "😴 待機（米国）", BannerLook.CALM,
@@ -238,10 +239,10 @@ private fun UsPlanBuilder(
                 Text(
                     if (s.vixHigh)
                         "恐怖が極まっている局面。VIX≥30の点灯は12M平均+35%・勝率85%（検証46）。" +
-                        "予算の満額を出す"
+                        "今の決まりでは米国の点灯では買わない（参考の表示）"
                     else
                         "VIXが跳ねていない点灯は危険信号でもある（VIX<30は12M平均-18%・勝率33%。" +
-                        "2008年の2大災害は両方VIX<30だった）。予算の半分に抑える",
+                        "2008年の2大災害は両方VIX<30だった）。今の決まりでは米国の点灯では買わない（参考の表示）",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -251,10 +252,10 @@ private fun UsPlanBuilder(
 
     Card(shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("3分割エントリー計画（日本版と同じ価格分割）", fontWeight = FontWeight.SemiBold)
+            Text("参考：3分割エントリー計画（今の決まりでは買わない）", fontWeight = FontWeight.SemiBold)
             if (ratio < 1.0) {
                 Text(
-                    "確信度が標準のため、予算${usYen(budgetYen)}のうち${usYen(deployYen)}を出します",
+                    "参考：元の設計では、確信度が標準のとき予算${usYen(budgetYen)}のうち${usYen(deployYen)}",
                     style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
                     color = MaterialTheme.colorScheme.error
                 )
